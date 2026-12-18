@@ -65,7 +65,7 @@ function templateValue_(key, row, label) {
 
 // 채울 칸을 정한다. 서식에 이름이 적혀 있으면 이름이 같은 줄에만, 없으면 머리글 아래부터 차례로.
 function planFill(rows, headerRow, columns, resultRows, label) {
-  var plan = { cells: [], filled: 0, notInTemplate: [], duplicates: [] };
+  var plan = { cells: [], filled: 0, notInTemplate: [], duplicates: [], noMatch: false };
   var people = resultRows.filter(countsInSurvey_);
   var rowsByName = {};
   var named = 0;
@@ -92,6 +92,7 @@ function planFill(rows, headerRow, columns, resultRows, label) {
     else if (at.length > 1) plan.duplicates.push(person.id);
   });
   if (plan.duplicates.length) return plan;
+  plan.noMatch = people.length > 0 && plan.notInTemplate.length === people.length;
   people.forEach(function (person) {
     if (rowsByName[person.id]) write(rowsByName[person.id][0], person, false);
   });
@@ -153,6 +154,9 @@ function fillTemplate(store, platform, files, user, payload) {
   var plan = planFill(loaded.rows, headerRow, columns, surveyRows(store, platform, requestRow), surveyOf_(requestRow).label);
   if (plan.duplicates.length) {
     return fail('INVALID', '서식에 같은 이름이 두 번 있습니다: ' + plan.duplicates.join(', ') + '. 한 줄만 남기고 다시 올려 주세요.');
+  }
+  if (plan.noMatch) {
+    return fail('INVALID', '서식의 이름 칸에 적힌 글자가 대상자 이름과 하나도 맞지 않습니다. 예시 줄이나 합계 줄을 지우고 다시 올리거나, 이름 칸과 머리글 줄을 다시 확인해 주세요.');
   }
   var filled = files.sheetFill(loaded.fileName, loaded.base64, plan.cells);
   if (!filled) return fail('SERVER', '서식에 채우지 못했습니다. 잠시 뒤 다시 시도해 주세요.');

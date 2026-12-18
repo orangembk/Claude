@@ -30,3 +30,10 @@ function ok(data) {
 function fail(code, message) {
   return { ok: false, error: { code: code, message: message || ERR[code] || ERR.SERVER } };
 }
+
+// 여러 줄을 적는다. 저장소가 한 번에 적는 법(appendMany)을 알면 그것을 쓴다.
+function appendRows_(store, tabName, rows) {
+  if (rows.length === 0) return;
+  if (typeof store.appendMany === 'function') store.appendMany(tabName, rows);
+  else rows.forEach(function (row) { store.append(tabName, row); });
+}

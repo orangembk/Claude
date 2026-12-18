@@ -122,3 +122,30 @@ test('시트의 대상조건·설정이 망가져 있어도 목록은 나온다'
   assert.deepStrictEqual(q.cond.jobTypes, []);
   assert.strictEqual(q.survey.label, '');
 });
+
+test('request.setTargets: 50명이 넘는 학교에서도 고른 사람이 잘리지 않는다', () => {
+  const { call, as, make, store, platform } = setup();
+  const { core } = require('./request-helpers.js');
+  for (let i = 0; i < 60; i++) {
+    store.append('교직원', { 아이디: '가상' + i, 직종: '교원', 부서: '교무부', 학년: '', 반: '', 교원구분: '', 관리자: '', 전화뒷자리: '1234', 비밀번호: '', 상태: '', 첫로그인: '', 실패횟수: '', 잠긴때: '' });
+  }
+  core.issueAccounts(store, platform);
+  const made = make({ cond: {} }).data.request;
+  assert.strictEqual(made.targetCount, 66);
+  const ids = call('request.get', as('박서연'), { id: made.id }).data.targets.slice(0, 65);
+  assert.strictEqual(call('request.setTargets', as('박서연'), { id: made.id, ids }).data.request.targetCount, 65);
+  assert.strictEqual(call('request.get', as('박서연'), { id: made.id }).data.targets.length, 65);
+});
+test('대상자 줄은 한 번에 묶어 적는다', () => {
+  const { call, as, make, store } = setup();
+  const batches = [];
+  const single = [];
+  const append = store.append;
+  store.append = (tab, row) => { single.push(tab); append(tab, row); };
+  store.appendMany = (tab, rows) => { batches.push([tab, rows.length]); rows.forEach((r) => append(tab, r)); };
+  const id = make().data.request.id;
+  call('request.setTargets', as('박서연'), { id, ids: ['김하늘', '오세훈'] });
+  assert.deepStrictEqual(batches, [['요청대상', 4], ['요청대상', 2]]);
+  assert.strictEqual(single.includes('요청대상'), false);
+  assert.strictEqual(store.readAll('요청대상').length, 2);
+});

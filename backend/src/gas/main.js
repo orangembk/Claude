@@ -72,7 +72,18 @@ function 설치_4_엑셀권한() {
   var problem = '';
   var rows = files.sheetRows('설치확인.xlsx', sample);
   if (!rows || !rows[0] || String(rows[0][0]).indexOf('이름') === -1) problem = '서식 읽기';
-  if (!problem && !files.sheetFill('설치확인.xlsx', sample, [{ row: 1, col: 1, value: '2026-01-01' }])) problem = '서식 채우기';
+  if (!problem) {
+    // 날짜와 =로 시작하는 글자를 적어 보고, 돌려받은 파일을 다시 읽어 글자 그대로 들어갔는지 본다.
+    var filled = files.sheetFill('설치확인.xlsx', sample, [{ row: 1, col: 1, value: '2026-01-01' }, { row: 2, col: 1, value: '=1+1' }]);
+    if (!filled) problem = '서식 채우기';
+    else {
+      var back = files.sheetRows('설치확인.xlsx', filled);
+      var seen = back ? [String((back[1] || [])[1]), String((back[2] || [])[1])] : null;
+      if (!seen || seen[0] !== '2026-01-01' || seen[1] !== '=1+1') {
+        throw new Error('엑셀 서식을 읽거나 채우지 못했습니다. 이 문구를 개발자에게 그대로 전해 주세요. 채운 값 확인 단계: ' + (seen ? '읽은 값 [' + seen.join('] [') + ']' : files.lastError() || '(다시 읽지 못함)'));
+      }
+    }
+  }
   if (!problem) {
     var id = files.save('설치확인', '설치확인.txt', 'text/plain', Utilities.base64Encode('취합함 설치 확인', Utilities.Charset.UTF_8));
     try {

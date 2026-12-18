@@ -100,3 +100,15 @@ test('request.template.*: 잘못된 입력', () => {
   files.failFill = true;
   assert.deepStrictEqual(err('request.template.fill', {}), { code: 'SERVER', message: '서식에 채우지 못했습니다. 잠시 뒤 다시 시도해 주세요.' });
 });
+
+test('request.template.fill: 서식에 적힌 이름이 대상자와 하나도 맞지 않으면 채우지 않고 알려 준다', () => {
+  const t = ready();
+  let filled = 0;
+  const fill = t.files.sheetFill.bind(t.files);
+  t.files.sheetFill = (...a) => { filled++; return fill(...a); };
+  const r = t.call('request.template.fill', t.me, { id: t.id, fileName: '서식.xlsx', base64: b64('성명\t이수일\n(예시) 홍길동\t\n합계\t'), headerRow: 0, columns: cols({ name: 0, date: 1 }) });
+  assert.strictEqual(r.ok, false);
+  assert.strictEqual(r.error.code, 'INVALID');
+  assert.strictEqual(r.error.message, '서식의 이름 칸에 적힌 글자가 대상자 이름과 하나도 맞지 않습니다. 예시 줄이나 합계 줄을 지우고 다시 올리거나, 이름 칸과 머리글 줄을 다시 확인해 주세요.');
+  assert.strictEqual(filled, 0);
+});

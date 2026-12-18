@@ -27,7 +27,16 @@ test('더하기와 빼기', () => {
 test('cleanCond는 모양을 다듬는다', () => {
   const c = plain(core.cleanCond({ jobTypes: '교원', add: [' 김 하늘 ', '김하늘', '', null], grades: [3, '3'], x: 1 }));
   assert.deepStrictEqual(c, { jobTypes: [], depts: [], grades: ['3'], roles: [], add: ['김하늘'], remove: [] });
-  assert.strictEqual(core.cleanCond({ add: Array.from({ length: 80 }, (_, i) => 'p' + i) }).add.length, 50);
+  // 구분 값은 50개까지, 사람(더하기·빼기)은 큰 학교도 잘리지 않게 넉넉히.
+  const many = Array.from({ length: 80 }, (_, i) => 'p' + i);
+  assert.strictEqual(core.cleanCond({ jobTypes: many }).jobTypes.length, 50);
+  assert.strictEqual(core.cleanCond({ add: many }).add.length, 80);
+  assert.strictEqual(core.cleanCond({ remove: many }).remove.length, 80);
+});
+test('50명 넘게 빼도 뺀 사람이 되살아나지 않는다', () => {
+  const big = Array.from({ length: 66 }, (_, i) => ({ id: '가상' + i, jobType: '교원', dept: '', grade: '', role: '', status: '사용 중' }));
+  const remove = big.slice(0, 55).map((x) => x.id);
+  assert.strictEqual(core.resolveTargets(big, core.cleanCond({ remove })).length, 11);
 });
 test('targetOptions는 쓸 수 있는 사람에게서 나온 값만', () => {
   const o = plain(core.targetOptions(staff));

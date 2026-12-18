@@ -121,7 +121,7 @@ function createRequest(store, platform, user, payload) {
     '사본': copies ? 'TRUE' : 'FALSE', '사유': reason, '상태': '진행',
   };
   store.append(TAB_REQUESTS, row);
-  ids.forEach(function (id) { store.append(TAB_TARGETS, { '요청': row['번호'], '아이디': id, '상태': '', '제출때': '' }); });
+  appendRows_(store, TAB_TARGETS, ids.map(function (id) { return { '요청': row['번호'], '아이디': id, '상태': '', '제출때': '' }; }));
   return ok({ request: toRequest(row, ids.length) });
 }
 
@@ -151,7 +151,7 @@ function setRequestTargets(store, platform, user, payload) {
   var ids = resolveTargets(listStaff(store, platform.now()), cleanCond({ jobTypes: ['\u0000'], add: payload.ids }));
   if (ids.length === 0) return fail('INVALID', NO_TARGETS_);
   store.remove(TAB_TARGETS, '요청', row['번호']);
-  ids.forEach(function (id) { store.append(TAB_TARGETS, { '요청': row['번호'], '아이디': id, '상태': '', '제출때': '' }); });
+  appendRows_(store, TAB_TARGETS, ids.map(function (id) { return { '요청': row['번호'], '아이디': id, '상태': '', '제출때': '' }; }));
   return ok({ request: toRequest(row, ids.length) });
 }
 

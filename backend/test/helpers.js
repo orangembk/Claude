@@ -34,6 +34,7 @@ function makeMemStore(initial) {
     tabs,
     readAll: (name) => tab(name).map((r) => Object.assign({}, r)),
     append: (name, obj) => { tab(name).push(stringifyRow(obj)); },
+    appendMany: (name, list) => { list.forEach((obj) => tab(name).push(stringifyRow(obj))); },
     update: (name, keyField, keyValue, patch) => {
       const row = tab(name).find((r) => r[keyField] === String(keyValue));
       if (!row) return false;
@@ -78,9 +79,11 @@ function makeFakeSpreadsheet(tabs) {
     const store = (v) => { rawWrites.push(v); return typeof v === 'string' && v.charAt(0) === "'" ? v.slice(1) : v; };
     const width = () => data.reduce((m, r) => Math.max(m, r.length), 0);
     const pad = () => { const w = width(); data.forEach((r) => { while (r.length < w) r.push(''); }); };
-    return {
+    const sheet = {
       data,
       rawWrites,
+      setCalls: 0,
+      deleteCalls: 0,
       getName: () => name,
       getLastRow: () => data.length,
       getLastColumn: () => width(),
@@ -96,6 +99,7 @@ function makeFakeSpreadsheet(tabs) {
           return out;
         },
         setValues: (values) => {
+          sheet.setCalls++;
           values.forEach((line, r) => {
             while (data.length < row + r) data.push([]);
             line.forEach((v, c) => { data[row - 1 + r][col - 1 + c] = store(v); });
@@ -104,8 +108,10 @@ function makeFakeSpreadsheet(tabs) {
         },
       }),
       appendRow: (line) => { data.push(line.map(store)); pad(); },
-      deleteRow: (row) => { data.splice(row - 1, 1); },
+      deleteRow: (row) => { sheet.deleteCalls++; data.splice(row - 1, 1); },
+      deleteRows: (row, count) => { sheet.deleteCalls++; data.splice(row - 1, count); },
     };
+    return sheet;
   };
   for (const [name, grid] of Object.entries(tabs || {})) sheets[name] = makeSheet(name, grid);
   return {
@@ -218,7 +224,19 @@ function makeFakeDrive() {
         const n = nodes[id];
         if (drive.failOpen || !n || n.mimeType !== 'application/vnd.google-apps.spreadsheet') throw new Error('열 수 없음');
         return { getSheets: () => [{
-          getDataRange: () => ({ getDisplayValues: () => drive.sheetValues.map((r) => r.slice()) }),
+          getDataRange: () => ({ getDisplayValues: () => {
+            const values = drive.sheetValues.map((r) => r.slice());
+            // 앞서 내보낸 파일을 다시 올린 것이면 그때 적은 값이 보인다. 수식으로 풀리는 상황(runFormulas)도 흉내 낸다.
+            const source = nodes[n.copiedFrom];
+            const text = source ? Buffer.from(source.bytes).toString('utf8') : '';
+            if (text.indexOf('XLSX:') === 0) {
+              JSON.parse(text.slice(5)).forEach((c) => {
+                while (values.length < c.row) values.push([]);
+                values[c.row - 1][c.col - 1] = drive.runFormulas && String(c.value).charAt(0) === '=' ? '2' : String(c.value);
+              });
+            }
+            return values;
+          } }),
           getRange: (row, col) => {
             const cell = { row, col, format: '' };
             return { setNumberFormat(f) { cell.format = f; return this; }, setValue(v) { cell.value = v; drive.written.push(cell); return this; } };
@@ -241,7 +259,7 @@ function makeFakeDrive() {
         if (drive.failExport) throw new Error('export 실패');
         const doc = nodes[/files\/([^/?]+)\/export/.exec(url)[1]];
         if (doc.mimeType === 'application/vnd.google-apps.spreadsheet') {
-          const out = Buffer.from('XLSX:' + JSON.stringify(drive.written), 'utf8');
+          const out = Buffer.from('XLSX:' + JSON.stringify(drive.dropWrites ? [] : drive.written), 'utf8');
           return { getResponseCode: () => 200, getContentText: () => '', getContent: () => Array.from(out) };
         }
         const source = Object.values(nodes).find((n) => n.kind === 'file' && n.id === doc.copiedFrom);

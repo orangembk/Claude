@@ -2,12 +2,14 @@
 
 var COND_KEYS_ = ['jobTypes', 'depts', 'grades', 'roles'];
 var COND_MAX_ = 50;
+// 더하기·빼기에 적는 사람 수. 큰 학교에서도 잘리지 않게 넉넉히 둔다.
+var COND_IDS_MAX_ = 2000;
 
 function condList_(value, asId) {
   var out = [];
   if (Object.prototype.toString.call(value) !== '[object Array]') return out;
   value.forEach(function (item) {
-    if (item === null || item === undefined || out.length >= COND_MAX_) return;
+    if (item === null || item === undefined || out.length >= (asId ? COND_IDS_MAX_ : COND_MAX_)) return;
     var text = asId ? normalizeId(item) : String(item).normalize('NFC').trim();
     if (text !== '' && out.indexOf(text) === -1) out.push(text);
   });

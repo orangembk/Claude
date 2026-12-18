@@ -94,13 +94,12 @@ function bundleGet(store, platform, files, user, payload) {
   if (!zipped || typeof zipped.base64 !== 'string') return fail('SERVER', '묶음을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
   var missing = zipped.missing || [];
   var when = platform.now().toISOString();
-  part.forEach(function (item) {
-    if (missing.indexOf(item.name) !== -1) return;
-    store.append(TAB_ACCESS, {
+  appendRows_(store, TAB_ACCESS, part.filter(function (item) { return missing.indexOf(item.name) === -1; }).map(function (item) {
+    return {
       '받은사람': user.id, '주인': item.id, '이수증': item.certId, '연수명': item.courseName,
       '요청': found.row['번호'], '요청제목': found.row['제목'], '사유': found.row['사유'], '때': when,
-    });
-  });
+    };
+  }));
   return ok({
     fileName: safeFileName_(found.row['제목']) + '_이수증' + (plan.parts.length > 1 ? '_' + (index + 1) : '') + '.zip',
     base64: zipped.base64,

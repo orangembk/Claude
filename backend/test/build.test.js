@@ -132,7 +132,15 @@ test('설치_4_엑셀권한: 서식을 읽고 채우고 묶을 수 있는지 확
   const { ctx } = loadBuilt(makeFakeSpreadsheet({}), drive);
   ctx['설치_4_엑셀권한']();
   assert.strictEqual(drive.live().filter((n) => n.kind === 'file').length, 0);
-  assert.strictEqual(drive.written.length, 1);
+  // 날짜 하나와 =로 시작하는 글자 하나를 글자 서식으로 적고, 내보낸 파일을 다시 읽어 그대로인지 본다.
+  assert.deepStrictEqual(drive.written.map((c) => [c.value, c.format]), [['2026-01-01', '@'], ['=1+1', '@']]);
+  drive.dropWrites = true;
+  assert.throws(() => ctx['설치_4_엑셀권한'](), /채운 값 확인 단계/);
+  drive.dropWrites = false;
+  drive.runFormulas = true;
+  assert.throws(() => ctx['설치_4_엑셀권한'](), /채운 값 확인 단계/);
+  drive.runFormulas = false;
+  drive.written.length = 0;
   drive.sheetValues = [['다른', '값']];
   assert.throws(() => ctx['설치_4_엑셀권한'](), /엑셀 서식을 읽거나 채우지 못했습니다/);
   drive.sheetValues = [['이름', '이수일']];

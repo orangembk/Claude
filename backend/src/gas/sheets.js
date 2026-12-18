@@ -81,6 +81,18 @@ function makeSheetStore(spreadsheet) {
       }));
     },
 
+    // 여러 줄을 한 번에 적는다(줄마다 적으면 사람 수만큼 느려진다).
+    appendMany: function (tabName, list) {
+      if (!list.length) return;
+      var t = readTable_(spreadsheet, tabName);
+      var lines = list.map(function (obj) {
+        return t.headers.map(function (h) {
+          return h !== '' && Object.prototype.hasOwnProperty.call(obj, h) ? toCell_(obj[h]) : '';
+        });
+      });
+      t.sheet.getRange(t.sheet.getLastRow() + 1, 1, lines.length, t.headers.length).setValues(lines);
+    },
+
     update: function (tabName, keyField, keyValue, patch) {
       var t = readTable_(spreadsheet, tabName);
       var keyCol = t.headers.indexOf(keyField);
@@ -102,12 +114,15 @@ function makeSheetStore(spreadsheet) {
       var keyCol = t.headers.indexOf(keyField);
       if (keyCol === -1) return 0;
       var removed = 0;
-      // 아래에서 위로 지워야 줄 번호가 밀리지 않는다.
-      for (var r = t.rows.length - 1; r >= 0; r--) {
-        if (fromCell_(t.rows[r][keyCol]) === String(keyValue)) {
-          t.sheet.deleteRow(r + 2);
-          removed++;
-        }
+      // 아래에서 위로 지워야 줄 번호가 밀리지 않는다. 붙어 있는 줄은 한 번에 지운다.
+      var r = t.rows.length - 1;
+      while (r >= 0) {
+        if (fromCell_(t.rows[r][keyCol]) !== String(keyValue)) { r--; continue; }
+        var last = r;
+        while (r > 0 && fromCell_(t.rows[r - 1][keyCol]) === String(keyValue)) r--;
+        t.sheet.deleteRows(r + 2, last - r + 1);
+        removed += last - r + 1;
+        r--;
       }
       return removed;
     },

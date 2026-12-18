@@ -107,3 +107,21 @@ test('머리글 오류는 handle을 거쳐 화면에 보일 문구가 된다', (
   assert.strictEqual(r.error.code, 'SERVER');
   assert.match(r.error.message, /"교직원" 탭에 "직종" 칸이 없습니다/);
 });
+
+test('appendMany: 여러 줄을 한 번에 적고 =로 시작하는 값은 글자로 둔다', () => {
+  const ss = makeFakeSpreadsheet({ 요청대상: [['요청', '아이디', '상태', '제출때'], ['r0', '김하늘', '', '']] });
+  const store = core.makeSheetStore(ss);
+  store.appendMany('요청대상', [{ 요청: 'r1', 아이디: '박서연' }, { 요청: 'r1', 아이디: '=1+1' }]);
+  store.appendMany('요청대상', []);
+  assert.strictEqual(ss.sheets.요청대상.setCalls, 1);
+  assert.deepStrictEqual(plain(store.readAll('요청대상')).map((r) => r.아이디), ['김하늘', '박서연', '=1+1']);
+  assert.strictEqual(ss.sheets.요청대상.rawWrites.some((v) => typeof v === 'string' && v.charAt(0) === '='), false);
+});
+test('remove: 붙어 있는 줄은 한 번에 지운다', () => {
+  const H = ['요청', '아이디', '상태', '제출때'];
+  const line = (k, id) => [k, id, '', ''];
+  const ss = makeFakeSpreadsheet({ 요청대상: [H, line('a', '1'), line('b', '2'), line('b', '3'), line('b', '4'), line('a', '5'), line('b', '6')] });
+  assert.strictEqual(core.makeSheetStore(ss).remove('요청대상', '요청', 'b'), 4);
+  assert.deepStrictEqual(ss.sheets.요청대상.data, [H, line('a', '1'), line('a', '5')]);
+  assert.strictEqual(ss.sheets.요청대상.deleteCalls, 2);
+});
