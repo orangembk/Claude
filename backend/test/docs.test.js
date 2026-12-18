@@ -57,3 +57,19 @@ test('server.js를 직접 실행하면 데모 주소를 한 줄 출력한다', a
     child.kill();
   }
 });
+test('설치 안내에 2단계-나로 올리는 순서와 확인표가 있다', () => {
+  const guide = read('docs/install.md');
+  const start = guide.indexOf('## 9. 2단계-나로 올릴 때 (취합 요청과 연수 이수 조사)');
+  assert.ok(start !== -1, '2단계-나 절이 없습니다');
+  const section = guide.slice(start, guide.indexOf('\n## 10. ', start));
+  const order = ['붙여 넣고', '설치_1_시트준비', '설치_4_엑셀권한', '새 버전'].map((word) => section.indexOf(word));
+  assert.ok(order.every((at) => at !== -1), '순서의 낱말이 빠졌습니다: ' + order);
+  assert.deepStrictEqual(order, order.slice().sort((a, b) => a - b));
+  ['새 취합 요청', '현황 엑셀', '서식에 채워', '이수증 묶음', '받아 간 기록', '요청', '요청대상', '열람기록'].forEach((word) => {
+    assert.ok(section.includes(word), word + ' 이(가) 2단계-나 절에 없습니다');
+  });
+  ['## 10. 확인표', '## 11. 문제가 생기면', '## 12. 주의'].forEach((h) => assert.ok(guide.includes(h), h));
+  execFileSync('node', [path.join(root, 'backend/build.mjs')]);
+  assert.match(read('backend/dist/Code.gs'), /^function 설치_4_엑셀권한\(/m);
+  assert.ok(read('README.md').includes('2단계-나로 올릴 때'));
+});
