@@ -53,6 +53,7 @@
     var page = location.hash.replace('#', '') || 'home';
     if (page === 'admin') return App.showAdmin();
     if (page === 'certs') return App.showCerts();
+    if (page === 'package') return App.showPackage();
     if (page === 'password') return App.showChangePassword(false);
     return App.showHome();
   }

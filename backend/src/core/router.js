@@ -104,6 +104,8 @@ var ACTIONS = {
           return { course: r.course, state: r.state, date: r.date, minutes: r.minutes, via: r.via, short: r.short };
         }),
         package: packageStatus(courses, certRows, c.user, view.period),
+        // 확인하지 않아 판정에 쓰이지 않는 내 이수증 수(연도와 상관없이).
+        unconfirmed: certRows.filter(function (r) { return normalizeId(r['아이디']) === c.user.id && !toBool(r['확인']); }).length,
       });
     },
   },

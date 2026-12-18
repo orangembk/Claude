@@ -266,3 +266,13 @@ test('이수증 응답에는 주제마다 이어지는 연수 이름이 함께 �
   const saved = s.call('cert.confirm', s.staff, Object.assign({}, up, { topics: ['인성', '통일의식'] })).data.cert;
   assert.deepStrictEqual(saved.topicCourses, ['인성', '']);
 });
+test('status.mine: 확인하지 않은 내 이수증 수를 함께 알려 준다', () => {
+  const s = setup2();
+  assert.strictEqual(s.call('status.mine', s.staff).data.unconfirmed, 0);
+  s.files.setText(CERT_TEXTS.PLAIN_COURSE);
+  s.call('cert.upload', s.staff, PDF);
+  s.call('cert.upload', s.admin, PDF);
+  s.uploadAndConfirm(s.staff, CERT_TEXTS.SCRAMBLED_2026);
+  assert.strictEqual(s.call('status.mine', s.staff).data.unconfirmed, 1);
+  assert.strictEqual(s.call('status.mine', s.staff, { year: 2024 }).data.unconfirmed, 1);
+});

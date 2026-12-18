@@ -157,7 +157,6 @@ test('홈에는 빈 상태 안내가 보인다', async () => {
   const { page, context } = await open();
   await enter(page, '박서연', '4821');
   await page.getByText('아직 받은 요청이 없습니다.').waitFor();
-  await page.getByText('이수증 올리기는 다음 단계에서 열립니다.').waitFor();
   const soon = page.getByRole('link', { name: /내가 만든 요청/ });
   assert.strictEqual(await soon.getAttribute('aria-disabled'), 'true');
   await soon.click({ force: true }); // aria-disabled라 그냥은 누를 수 없다. 눌러도 이동하지 않는지 본다
@@ -529,6 +528,159 @@ test('좁은 화면(390px)에서 내 이수증이 가로로 넘치지 않는다'
   await saveForm(page);
   await certItems(page).first().locator('.pill', { hasText: '확인함' }).waitFor();
   await certItems(page).first().getByRole('button', { name: '삭제' }).click();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  await context.close();
+});
+
+// ── 내 연수 현황과 법정꾸러미 현황 ──
+// 연습용 뒷단은 지금 시각을 쓰므로 표본의 연도를 올해로 바꿔 올린다.
+const YEAR = new Date(Date.now() + 9 * 3600 * 1000).getUTCFullYear();
+const thisYear = (text, from) => text.split(String(from)).join(String(YEAR));
+async function uploadAndSave(page, text) {
+  await openCerts(page);
+  await uploadCert(page, pdf(text));
+  await confirmForm(page).waitFor();
+  await saveForm(page);
+  await confirmForm(page).waitFor({ state: 'detached' });
+}
+async function goHome(page) {
+  await page.getByRole('link', { name: '내 할 일' }).click();
+  await heading(page, '내 할 일').waitFor();
+}
+async function openPackage(page) {
+  await page.getByRole('link', { name: '법정꾸러미 현황' }).click();
+  await heading(page, '법정꾸러미 현황').waitFor();
+}
+const statusCard = (page) => page.getByRole('region', { name: /내 연수 현황/ });
+const packageRow = (page, name) => page.locator('tr[data-id="' + name + '"]');
+
+test('이수증을 확인하면 내 연수 현황이 이수로 바뀐다', async () => {
+  const { page, context, errors } = await open();
+  await enter(page, '김하늘', '0123');
+  const card = statusCard(page);
+  await card.getByText(YEAR + '년').waitFor();
+  assert.strictEqual((await card.locator('.status-top .pill').textContent()).trim(), '미이수');
+  assert.strictEqual(await card.locator('tbody tr').count(), 16);
+  assert.strictEqual((await card.locator('tr[data-course="학교폭력"] .pill').textContent()).trim(), '미이수');
+  await uploadAndSave(page, thisYear(CERT.SCRAMBLED_2026, 2026));
+  await goHome(page);
+  await card.locator('.status-top .pill', { hasText: /^이수$/ }).waitFor();
+  const row = card.locator('tr[data-course="학교폭력"]');
+  assert.strictEqual((await row.locator('.pill').textContent()).trim(), '이수');
+  assert.deepStrictEqual((await row.locator('td').allTextContents()).map((t) => t.trim()), ['이수', YEAR + '-03-22', '꾸러미']);
+  assert.strictEqual(await card.getByText(/빠진 연수/).count(), 0);
+  await card.getByRole('link', { name: '이수증 올리기' }).click();
+  await heading(page, '내 이수증').waitFor();
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('빠진 연수가 보인다', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  await uploadAndSave(page, thisYear(CERT.SCRAMBLED_2025, 2025));
+  await goHome(page);
+  const card = statusCard(page);
+  await card.locator('.status-top .pill', { hasText: '이수 · 빠진 연수 1개' }).waitFor();
+  await card.getByText('빠진 연수: 4대폭력').waitFor();
+  assert.strictEqual((await card.locator('tr[data-course="4대폭력"] .pill').textContent()).trim(), '미이수');
+  await context.close();
+});
+test('개별 이수증으로 채운 연수는 근거가 개별로 보인다', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  await uploadAndSave(page, thisYear(CERT.PLAIN_COURSE, 2026));
+  await goHome(page);
+  const card = statusCard(page);
+  await card.locator('.status-top .pill', { hasText: '일부 이수 (1/16)' }).waitFor();
+  assert.deepStrictEqual((await card.locator('tr[data-course="학교폭력"] td').allTextContents()).map((t) => t.trim()), ['이수', YEAR + '-05-10', '개별']);
+  await context.close();
+});
+test('공무직에게는 해당 연수가 없다고 보인다', async () => {
+  const { page, context, errors } = await open();
+  await enter(page, '한지우', '2718');
+  const card = statusCard(page);
+  await card.getByText('내 직종에 해당하는 필수연수가 없습니다.').waitFor();
+  assert.strictEqual((await card.locator('.status-top .pill').textContent()).trim(), '해당 없음');
+  assert.strictEqual(await card.locator('table').count(), 0);
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('법정꾸러미 현황에는 모두의 이수 여부만 보인다', async () => {
+  const { page, context, errors } = await open();
+  await enter(page, '김하늘', '0123');
+  await uploadAndSave(page, thisYear(CERT.SCRAMBLED_2026, 2026));
+  await logout(page);
+  await enter(page, '박서연', '4821');
+  await openPackage(page);
+  await page.getByText('전 교직원의 법정꾸러미 이수 여부입니다. 이수증 파일과 자세한 내용은 본인만 볼 수 있습니다.').waitFor();
+  await packageRow(page, '김하늘').waitFor();
+  assert.strictEqual(await page.locator('tr[data-id]').count(), 6);
+  assert.deepStrictEqual((await packageRow(page, '김하늘').locator('td').allTextContents()).map((t) => t.trim()), ['교원', '이수', YEAR + '-03-22']);
+  assert.deepStrictEqual((await packageRow(page, '박서연').locator('td').allTextContents()).map((t) => t.trim()), ['교원', '미이수', '-']);
+  assert.deepStrictEqual((await packageRow(page, '한지우').locator('td').allTextContents()).map((t) => t.trim()), ['공무직', '해당 없음', '-']);
+  assert.strictEqual(await packageRow(page, '박서연').locator('.tag', { hasText: '나' }).count(), 1);
+  assert.strictEqual(await packageRow(page, '김하늘').locator('.tag').count(), 0);
+  await page.getByText('대상 4명 가운데 1명 이수').waitFor();
+  const text = await page.locator('body').innerText();
+  assert.ok(!text.includes('가상교연'));
+  assert.ok(!text.includes('이수증.pdf'));
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('비공개로 바꾸면 일반 교직원에게는 안내만 보인다', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  await openAdmin(page);
+  await page.getByLabel('법정꾸러미 현황 공개').uncheck();
+  await page.getByRole('button', { name: '저장' }).click();
+  await page.getByText('저장했습니다.').waitFor();
+  await openPackage(page);
+  await packageRow(page, '김하늘').waitFor();
+  await page.getByText('지금은 관리자에게만 보입니다.').waitFor();
+  await logout(page);
+  await enter(page, '박서연', '4821');
+  await openPackage(page);
+  await page.getByRole('alert').filter({ hasText: '법정꾸러미 현황은 관리자만 볼 수 있게 설정되어 있습니다.' }).waitFor();
+  assert.strictEqual(await page.locator('table').count(), 0);
+  await context.close();
+});
+test('연도를 바꾸면 그해 기준으로 다시 보인다', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  await uploadAndSave(page, thisYear(CERT.SCRAMBLED_2026, 2026));
+  await openPackage(page);
+  await packageRow(page, '김하늘').locator('.pill', { hasText: /^이수$/ }).waitFor();
+  assert.deepStrictEqual(await page.getByLabel('연도').locator('option').allTextContents(), [YEAR + '년', (YEAR - 1) + '년', (YEAR - 2) + '년']);
+  await page.getByLabel('연도').selectOption(String(YEAR - 1));
+  await packageRow(page, '김하늘').locator('.pill', { hasText: '미이수' }).waitFor();
+  await page.getByText('대상 4명 가운데 0명 이수').waitFor();
+  await page.getByLabel('연도').selectOption(String(YEAR));
+  await packageRow(page, '김하늘').locator('.pill', { hasText: /^이수$/ }).waitFor();
+  await context.close();
+});
+test('확인이 필요한 이수증 알림', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  assert.strictEqual(await page.getByText(/확인이 필요한 이수증/).count(), 0);
+  await openCerts(page);
+  await uploadCert(page, pdf(thisYear(CERT.SCRAMBLED_2026, 2026)));
+  await confirmForm(page).waitFor();
+  await goHome(page);
+  await page.getByText('확인이 필요한 이수증이 1장 있습니다.').waitFor();
+  assert.strictEqual((await statusCard(page).locator('.status-top .pill').textContent()).trim(), '미이수');
+  await page.getByRole('link', { name: '확인하러 가기' }).click();
+  await heading(page, '내 이수증').waitFor();
+  await context.close();
+});
+test('좁은 화면(390px)에서 두 화면이 가로로 넘치지 않는다', async () => {
+  const { page, context } = await open(undefined, { width: 390, height: 844 });
+  await enter(page, '김하늘', '0123');
+  await uploadAndSave(page, thisYear(CERT.SCRAMBLED_2025, 2025));
+  await goHome(page);
+  await statusCard(page).getByText('빠진 연수: 4대폭력').waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  await openPackage(page);
+  await packageRow(page, '김하늘').waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
   await context.close();
 });

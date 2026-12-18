@@ -148,3 +148,14 @@ button, input, select { font-family: inherit; font-size: inherit; }
 .cert-name .tag { margin-left: 0; margin-right: 8px; }
 .cert-meta { font-size: 14px; color: var(--sub); overflow-wrap: anywhere; }
 .cert-ask { padding: 10px 12px; border-radius: 8px; background: #F7F9F6; }
+
+/* 내 연수 현황, 법정꾸러미 현황 */
+.pill-none { color: var(--sub); background: #EDF1EC; }
+.t.t-compact { min-width: 400px; }
+.t.t-compact th, .t.t-compact td { padding: 8px 16px; }
+.status-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+.status-top strong { font-weight: 600; }
+.status-foot { padding: 16px 20px; border-top: 1px solid var(--line); }
+.h2-note { margin-left: 8px; font-size: 14px; font-weight: 500; color: var(--sub); }
+.notice.row { display: flex; }
+.summary { font-weight: 600; }
