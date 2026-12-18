@@ -142,7 +142,7 @@ test('AI가 준 값은 다듬어서 돌려준다', () => {
   assert.strictEqual(d.title.length, 100);
   assert.strictEqual(d.notice.length, 2000);
   assert.strictEqual(d.due, '');
-  assert.deepStrictEqual(d.course, { name: '다'.repeat(60), from: '', to: '2026-12-31', hours: '' });
+  assert.deepStrictEqual(d.course, { name: '다'.repeat(30), from: '', to: '2026-12-31', hours: '' });
   assert.deepStrictEqual(d.cols, [
     { name: '치수', type: '선택', options: ['S', 'M', 'L'] }, { name: '메뉴', type: '글자', options: [] },
     { name: '수량', type: '숫자', options: [] }, { name: '비고', type: '글자', options: [] },

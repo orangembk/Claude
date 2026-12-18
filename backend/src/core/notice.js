@@ -94,7 +94,7 @@ function noticePrompt_(today, jobTypes) {
     '- title: 취합 요청 제목. 40자 안팎으로 짧게.',
     '- notice: 교직원에게 보여 줄 안내문. 무엇을 언제까지 어떻게 내는지 요지만 두세 문장으로.',
     '- due: 학교 안에서 모을 기한. YYYY-MM-DD. 공문에 제출 기한이 있으면 그 날짜를 쓰고, 연도가 없으면 오늘 날짜를 보고 가장 가까운 앞날로 정하세요. 없으면 "".',
-    '- courseName, courseFrom, courseTo, courseHours: kind가 "연수"일 때만. 연수 이름, 이수로 인정하는 기간의 시작일과 끝일(YYYY-MM-DD), 필요한 시간(숫자만). 모르면 "".',
+    '- courseName, courseFrom, courseTo, courseHours: kind가 "연수"일 때만. 연수 이름(이수증에서 찾을 핵심 낱말만, 30자 안. 예: 심폐소생술), 이수로 인정하는 기간의 시작일과 끝일(YYYY-MM-DD), 필요한 시간(숫자만). 모르면 "".',
     '- cols: kind가 "표"일 때만. 사람마다 적을 칸. name은 칸 이름(20자 안), type은 "글자"·"숫자"·"선택" 가운데 하나, options는 type이 "선택"일 때 고를 수 있는 값들(그 밖에는 빈 목록). 이름·학년·반·번호처럼 누구인지 적는 칸은 넣지 마세요.',
     '- jobTypes: 공문에 대상 직종이 뚜렷이 적혀 있을 때만, 다음 가운데 해당하는 것: ' + (jobTypes.length ? jobTypes.join(', ') : '(없음)') + '. 뚜렷하지 않으면 빈 목록.',
     '',
@@ -151,7 +151,7 @@ function noticeDraft_(raw, jobTypes) {
     title: text_(d.title, 100),
     notice: text_(d.notice, 2000),
     due: noticeDate_(d.due),
-    course: { name: text_(d.courseName, 60), from: noticeDate_(d.courseFrom), to: noticeDate_(d.courseTo), hours: /^\d+(\.\d+)?$/.test(hours) ? hours : '' },
+    course: { name: text_(d.courseName, 30), from: noticeDate_(d.courseFrom), to: noticeDate_(d.courseTo), hours: /^\d+(\.\d+)?$/.test(hours) ? hours : '' },
     cols: noticeCols_(d.cols),
     jobTypes: jobs,
   };

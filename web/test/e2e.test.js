@@ -222,11 +222,11 @@ test('설정 저장', async () => {
   await enter(page, '김하늘', '0123');
   await openAdmin(page);
   await page.getByLabel('기준 연도 시작일').fill('3월');
-  await page.getByRole('button', { name: '저장' }).click();
+  await page.getByRole('region', { name: '설정', exact: true }).getByRole('button', { name: '저장' }).click();
   await page.getByRole('alert').filter({ hasText: '기준 연도 시작일은 03-01처럼 월-일로 적어 주세요.' }).waitFor();
   await page.getByLabel('기준 연도 시작일').fill('03-01');
   await page.getByLabel('학교 이름').fill('시험초등학교');
-  await page.getByRole('button', { name: '저장' }).click();
+  await page.getByRole('region', { name: '설정', exact: true }).getByRole('button', { name: '저장' }).click();
   await page.getByRole('status').filter({ hasText: '저장했습니다.' }).waitFor();
   await page.reload();
   await page.locator('.side-school').filter({ hasText: '시험초등학교' }).waitFor();
@@ -671,7 +671,7 @@ test('비공개로 바꾸면 일반 교직원에게는 안내만 보인다', asy
   await enter(page, '김하늘', '0123');
   await openAdmin(page);
   await page.getByLabel('법정꾸러미 현황 공개').uncheck();
-  await page.getByRole('button', { name: '저장' }).click();
+  await page.getByRole('region', { name: '설정', exact: true }).getByRole('button', { name: '저장' }).click();
   await page.getByText('저장했습니다.').waitFor();
   await openPackage(page);
   await packageRow(page, '김하늘').waitFor();
@@ -1518,6 +1518,130 @@ test('좁은 화면(390px)에서 표 입력 취합 화면이 가로로 넘치지
   await goHome(page);
   await tableCard(page, '아주 긴 제목').getByRole('link', { name: '입력하기' }).click();
   await cell(page, 1, '비고').waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  await context.close();
+});
+
+// ── 공문 자동 읽기 ──
+const FAKE_KEY = 'sk-ant-' + 'e'.repeat(40);
+const aiBox = (page) => page.getByRole('region', { name: '공문 자동 읽기' });
+const noticeBox = (page) => page.getByRole('region', { name: '공문에서 읽어 오기 (선택)' });
+const noticeFile = (name, text) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(text, 'utf8') });
+async function turnOnAi(page) {
+  await openAdmin(page);
+  await aiBox(page).getByText('꺼져 있음').waitFor();
+  await aiBox(page).getByLabel('Claude API 키').fill(FAKE_KEY);
+  await aiBox(page).getByRole('button', { name: '저장', exact: true }).click();
+  await aiBox(page).getByText('키 저장됨').waitFor();
+}
+async function readNotice(page, file) {
+  await noticeBox(page).getByLabel('공문 파일').setInputFiles(file);
+  await noticeBox(page).getByRole('button', { name: '읽어 오기' }).click();
+}
+const readDone = (page) => noticeBox(page).getByRole('status').filter({ hasText: '공문에서 읽었습니다. 확인하고 고쳐 주세요.' });
+
+test('공문 자동 읽기가 꺼져 있으면 새 취합 요청에 읽어 오기 칸이 없다', async () => {
+  const { page, context, errors } = await open();
+  await enter(page, '박서연', '4821');
+  await openNew(page);
+  await page.getByLabel('제목').waitFor();
+  assert.strictEqual(await page.getByText('공문에서 읽어 오기').count(), 0);
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('관리자가 API 키를 저장하면 켜지고, 키는 다시 보이지 않으며, 지우면 꺼진다', async () => {
+  const { page, context, errors } = await open();
+  await enter(page, '김하늘', '0123');
+  await openAdmin(page);
+  await aiBox(page).getByLabel('Claude API 키').fill('틀린 키');
+  await aiBox(page).getByRole('button', { name: '저장', exact: true }).click();
+  await aiBox(page).getByRole('alert').filter({ hasText: 'Claude API 키 모양이 아닙니다.' }).waitFor();
+  await turnOnAi(page);
+  assert.strictEqual(await aiBox(page).getByLabel('Claude API 키').inputValue(), '');
+  assert.strictEqual(await aiBox(page).getByLabel('Claude API 키').getAttribute('type'), 'password');
+  assert.strictEqual((await page.content()).includes(FAKE_KEY), false);
+  assert.strictEqual(await page.evaluate((k) => JSON.stringify(Object.assign({}, sessionStorage, localStorage)).includes(k), FAKE_KEY), false);
+  await aiBox(page).getByLabel('모델').selectOption('claude-sonnet-5-5');
+  await aiBox(page).getByRole('button', { name: '저장', exact: true }).click();
+  await aiBox(page).getByRole('status').filter({ hasText: '저장했습니다.' }).waitFor();
+  await page.reload();
+  await aiBox(page).getByText('키 저장됨').waitFor();
+  assert.strictEqual(await aiBox(page).getByLabel('모델').inputValue(), 'claude-sonnet-5-5');
+  await aiBox(page).getByRole('button', { name: '키 지우기' }).click();
+  await aiBox(page).getByText('꺼져 있음').waitFor();
+  assert.strictEqual(await aiBox(page).getByRole('button', { name: '키 지우기' }).count(), 0);
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('공문에서 읽어 오면 표 입력 취합 초안이 채워지고, 고쳐서 요청을 만든다', async () => {
+  const { page, context, errors } = await open();
+  await enter(page, '김하늘', '0123');
+  await turnOnAi(page);
+  await openNew(page);
+  await noticeBox(page).getByText('개인 정보가 든 공문은 올리지 마세요').waitFor();
+  await readNotice(page, noticeFile('체육복 공문.hwpx', '체육복 치수를 조사합니다'));
+  await readDone(page).waitFor();
+  assert.strictEqual(await page.getByLabel('표 입력 취합').isChecked(), true);
+  assert.strictEqual(await page.getByLabel('제목').inputValue(), '체육복 치수 조사');
+  assert.match(await page.getByLabel('안내문').inputValue(), /치수/);
+  assert.strictEqual(await col(page, 1).getByLabel('칸 이름').inputValue(), '치수');
+  assert.strictEqual(await col(page, 1).getByLabel('종류').inputValue(), '선택');
+  assert.strictEqual(await col(page, 1).getByLabel('선택 목록').inputValue(), 'S, M, L');
+  assert.strictEqual(await col(page, 2).getByLabel('칸 이름').inputValue(), '수량');
+  assert.strictEqual(await col(page, 2).getByLabel('종류').inputValue(), '숫자');
+  assert.strictEqual(await group(page, '직종').getByLabel('교원').isChecked(), true);
+  await targetCount(page, 4).waitFor();
+  // 자동으로 만들지 않는다: 사람이 고치고 눌러야 한다.
+  assert.strictEqual(await heading(page, '새 취합 요청').count(), 1);
+  await page.getByLabel('제목').fill('체육복 치수 조사 (3학년)');
+  await page.getByRole('button', { name: '요청 만들기' }).click();
+  await heading(page, '체육복 치수 조사 (3학년)').waitFor();
+  await summary(page, '제출한 사람 0명 / 대상 4명').waitFor();
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('공문에서 읽어 오면 연수 이수 조사 초안이 채워진다', async () => {
+  const { page, context, errors } = await open();
+  await enter(page, '김하늘', '0123');
+  await turnOnAi(page);
+  await openNew(page);
+  await page.getByLabel('파일 취합').check();
+  await readNotice(page, noticeFile('연수 공문.pdf', '심폐소생술 연수 이수 현황 제출'));
+  await readDone(page).waitFor();
+  assert.strictEqual(await page.getByLabel('연수 이수 조사').isChecked(), true);
+  assert.strictEqual(await page.getByLabel('제목').inputValue(), '심폐소생술 연수 이수 현황 제출');
+  assert.strictEqual(await page.getByLabel('연수 이름').inputValue(), '심폐소생술');
+  assert.strictEqual(await page.getByLabel('필요 시간').inputValue(), '4');
+  assert.match(await page.getByLabel('이수 기간 시작').inputValue(), /^\d{4}-01-01$/);
+  assert.match(await page.getByLabel('기한').inputValue(), /^\d{4}-\d{2}-\d{2}$/);
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('읽지 못한 공문은 안내가 보이고 직접 적어 만들 수 있다', async () => {
+  const { page, context, errors } = await open();
+  await enter(page, '김하늘', '0123');
+  await turnOnAi(page);
+  await openNew(page);
+  await noticeBox(page).getByRole('button', { name: '읽어 오기' }).click();
+  await noticeBox(page).getByRole('alert').filter({ hasText: '공문 파일을 먼저 골라 주세요.' }).waitFor();
+  await readNotice(page, noticeFile('공문.hwp', '옛 한글'));
+  await noticeBox(page).getByRole('alert').filter({ hasText: '공문은 PDF 또는 hwpx 파일만 읽을 수 있습니다.' }).waitFor();
+  await page.getByLabel('제목').fill('직접 적은 제목');
+  await readNotice(page, noticeFile('공문.pdf', '오류'));
+  await noticeBox(page).getByRole('alert').filter({ hasText: 'AI가 지금 바쁩니다.' }).waitFor();
+  assert.strictEqual(await page.getByLabel('제목').inputValue(), '직접 적은 제목');
+  assert.strictEqual(await noticeBox(page).getByRole('button', { name: '읽어 오기' }).isEnabled(), true);
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('좁은 화면(390px)에서 공문 자동 읽기 화면이 가로로 넘치지 않는다', async () => {
+  const { page, context } = await open(undefined, { width: 390, height: 844 });
+  await enter(page, '김하늘', '0123');
+  await turnOnAi(page);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  await openNew(page);
+  await readNotice(page, noticeFile('체육복 공문.hwpx', '체육복 치수를 조사합니다'));
+  await readDone(page).waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
   await context.close();
 });

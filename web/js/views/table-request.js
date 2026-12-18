@@ -1,7 +1,7 @@
 // 표 입력 취합: 새 요청의 칸 정하기, 대상자의 입력 화면, 요청 결과의 모인 표. 누가 무엇을 보고 고칠 수 있는지는 서버가 정한다.
 
 // 새 취합 요청의 '표' 부분. classes는 학생 명렬의 학년·반 목록. onMode()로 입력 방식이 바뀐 것을 알린다.
-// 돌려주는 것: {node, isStudent(), read() -> {error} 또는 {table}}
+// 돌려주는 것: {node, isStudent(), fill(칸 목록), read() -> {error} 또는 {table}}
 App.tableSetupForm = function (classes, onMode) {
   var seq = 0;
   var cols = [];
@@ -64,6 +64,7 @@ App.tableSetupForm = function (classes, onMode) {
     c.type.addEventListener('change', function () { c.optionsWrap.hidden = c.type.value !== '선택'; });
     cols.push(c);
     drawCols();
+    return c;
   }
   function drawCols() {
     colsHolder.textContent = '';
@@ -102,6 +103,18 @@ App.tableSetupForm = function (classes, onMode) {
   var form = {
     node: node,
     isStudent: isStudent,
+    // 칸을 주어진 목록([{name, type, options}])으로 바꾼다. 빈 목록이면 그대로 둔다.
+    fill: function (list) {
+      if (!list || !list.length) return;
+      cols.length = 0;
+      list.slice(0, 11).forEach(function (item) {
+        var c = addCol();
+        c.name.value = item.name || '';
+        c.type.value = item.type === '숫자' || item.type === '선택' ? item.type : '글자';
+        c.options.value = (item.options || []).join(', ');
+        c.optionsWrap.hidden = c.type.value !== '선택';
+      });
+    },
     read: function () {
       var table = { mode: isStudent() ? '학생' : '한줄', share: share.checked, cols: cols.map(function (c) {
         return {

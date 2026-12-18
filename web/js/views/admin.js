@@ -6,6 +6,7 @@ App.showAdmin = function () {
   var rosterOk = App.el('div', { class: 'notice notice-ok', role: 'status', hidden: true });
   var tableHolder = App.el('div', { class: 'table-wrap' });
   var settingsHolder = App.el('div', {});
+  var aiHolder = App.el('div', {}, [App.el('div', { class: 'card empty', text: '불러오는 중입니다.' })]);
   var accessHolder = App.el('div', {}, [App.el('div', { class: 'card empty', text: '불러오는 중입니다.' })]);
 
   function say(message, items) {
@@ -161,6 +162,52 @@ App.showAdmin = function () {
     ]));
   }
 
+  // 공문 자동 읽기: Claude API 키를 넣으면 켜진다. 키는 서버의 비밀 보관함에만 있고 화면으로 되돌아오지 않는다.
+  function drawAi(status, message) {
+    var key = App.field('ai-key', 'Claude API 키', { type: 'password', autocomplete: 'off', maxlength: 320, placeholder: status.on ? '바꿀 때만 새 키를 넣습니다' : 'sk-ant-…', 'aria-describedby': 'ai-key-hint' });
+    key.wrap.appendChild(App.el('p', { id: 'ai-key-hint', class: 'hint', text: '저장한 키는 구글 쪽 비밀 보관함에만 두고, 이 화면과 시트 어디에도 다시 보여 주지 않습니다.' }));
+    var names = { 'claude-haiku-5-5': 'Haiku (기본 · 빠르고 저렴)', 'claude-sonnet-5-5': 'Sonnet (더 꼼꼼)', 'claude-opus-5-5': 'Opus (가장 꼼꼼 · 비쌈)' };
+    var model = App.el('select', { id: 'ai-model', class: 'input select' }, status.models.map(function (m) {
+      return App.el('option', { value: m, text: names[m] || m });
+    }));
+    model.value = status.model;
+    var error = App.notice('error');
+    var done = App.notice('ok');
+    done.set(message || '');
+    var save = App.el('button', { class: 'btn btn-primary', type: 'submit', text: '저장' });
+    function run(action, payload, message) {
+      error.set('');
+      done.set('');
+      save.disabled = true;
+      App.api.call(action, payload).then(function (next) {
+        if (!App.isCurrentPage('admin')) return;
+        drawAi(next, message);
+      }).catch(function (err) {
+        save.disabled = false;
+        if (err.code !== 'AUTH') error.set(err.message);
+      });
+    }
+    aiHolder.textContent = '';
+    aiHolder.appendChild(App.el('form', {
+      class: 'card pad stack',
+      novalidate: true,
+      onsubmit: function (event) {
+        event.preventDefault();
+        var payload = { model: model.value };
+        if (key.input.value.trim() !== '') payload.key = key.input.value;
+        run('admin.ai.save', payload, '저장했습니다.');
+      },
+    }, [
+      App.el('p', {}, [App.el('span', { class: 'pill ' + (status.on ? 'pill-ok' : 'pill-none'), text: status.on ? '키 저장됨 · 켜져 있음' : '꺼져 있음' })]),
+      error, done,
+      App.el('div', { class: 'form-grid' }, [key.wrap, App.el('div', { class: 'field' }, [App.el('label', { for: 'ai-model', text: '모델' }), model])]),
+      App.el('div', { class: 'row end' }, [
+        status.on ? App.el('button', { class: 'btn', type: 'button', text: '키 지우기', onclick: function () { run('admin.ai.clear', {}, '키를 지웠습니다. 공문 자동 읽기가 꺼졌습니다.'); } }) : null,
+        save,
+      ]),
+    ]));
+  }
+
   function issue(event) {
     var button = event.currentTarget;
     button.disabled = true;
@@ -193,13 +240,26 @@ App.showAdmin = function () {
         rosterError, rosterOk,
         App.el('div', { class: 'card clip' }, [tableHolder]),
       ]),
-      App.el('section', { class: 'stack-s' }, [App.el('h2', { text: '설정' }), settingsHolder]),
+      App.el('section', { class: 'stack-s', 'aria-labelledby': 'adm-set-title' }, [App.el('h2', { id: 'adm-set-title', text: '설정' }), settingsHolder]),
+      App.el('section', { class: 'stack-s', 'aria-labelledby': 'adm-ai-title' }, [
+        App.el('h2', { id: 'adm-ai-title', text: '공문 자동 읽기' }),
+        App.el('p', { class: 'hint', text: 'Claude API 키를 넣으면 새 취합 요청에서 공문(PDF·hwpx)을 올려 제목·기한·칸 같은 초안을 채울 수 있습니다. AI에는 공문 내용만 보내고, 교직원 명단·학생 명렬·이수 자료는 보내지 않습니다. 쓴 만큼 Claude 요금이 나옵니다.' }),
+        aiHolder,
+      ]),
       App.el('section', { class: 'stack-s', 'aria-labelledby': 'adm-access-title' }, [
         App.el('h2', { id: 'adm-access-title', text: '이수증 받은 기록' }),
         App.el('p', { class: 'hint', text: '취합 요청으로 이수증 파일을 받아 간 기록입니다. 요청을 지워도 기록은 남습니다.' }),
         accessHolder,
       ]),
     ]));
+    App.api.call('admin.ai.status').then(function (status) {
+      if (App.isCurrentPage('admin')) drawAi(status);
+    }).catch(function (err) {
+      if (err.code === 'AUTH') return;
+      aiHolder.textContent = '';
+      // 뒷단이 옛 버전이면 이 기능만 쉬고 나머지는 그대로 쓴다.
+      aiHolder.appendChild(App.el('div', { class: 'card empty', text: err.code === 'UNKNOWN_ACTION' ? '뒷단을 새 버전으로 배포하면 쓸 수 있습니다.' : err.message }));
+    });
     App.api.call('admin.access.list').then(function (data) {
       if (!App.isCurrentPage('admin')) return;
       accessHolder.textContent = '';

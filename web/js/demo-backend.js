@@ -78,7 +78,39 @@
   // 글자 뽑기 흉내: 올린 내용이 글자이고 "이 수 증"이 들어 있으면 그 글자를 그대로 돌려준다.
   var fileItems = {};
   var tableItems = {};
+  // 올린 파일의 글자(연습용 공문은 그냥 글자 파일로 본다).
+  function plainText(base64) {
+    try {
+      var bin = atob(base64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder('utf-8').decode(bytes);
+    } catch (e) { return ''; }
+  }
+  // 연습용 AI. 키는 받아도 어디에도 두지 않고 "켜짐"만 기억한다. Claude에 보내지 않고 정해 둔 초안을 돌려준다.
+  var AI_KEY = DATA_KEY + '.ai';
+  var ai = {
+    hasKey: function () { try { return sessionStorage.getItem(AI_KEY) === '1'; } catch (e) { return false; } },
+    setKey: function () { try { sessionStorage.setItem(AI_KEY, '1'); } catch (e) { /* 넘어감 */ } },
+    clearKey: function () { try { sessionStorage.removeItem(AI_KEY); } catch (e) { /* 넘어감 */ } },
+    send: function (body) {
+      var doc = body.messages[0].content[0];
+      var text = doc.type === 'text' ? doc.text : plainText(doc.source.data);
+      if (text.indexOf('오류') !== -1) return { code: 529, data: null };
+      var year = todayKst_(platform.now()).slice(0, 4);
+      var due = ymd_(platform.now().getTime() + 9 * 3600 * 1000 + 5 * 86400000);
+      var draft = { kind: '표', title: '체육복 치수 조사', notice: '학생 체육복 치수와 수량을 적어 주세요.', due: due, courseName: '', courseFrom: '', courseTo: '', courseHours: '', cols: [{ name: '치수', type: '선택', options: ['S', 'M', 'L'] }, { name: '수량', type: '숫자', options: [] }], jobTypes: ['교원'] };
+      if (text.indexOf('연수') !== -1) draft = { kind: '연수', title: '심폐소생술 연수 이수 현황 제출', notice: '올해 심폐소생술 연수 이수 현황을 확인합니다.', due: due, courseName: '심폐소생술', courseFrom: year + '-01-01', courseTo: year + '-12-31', courseHours: '4', cols: [], jobTypes: [] };
+      else if (text.indexOf('계획서') !== -1) draft = { kind: '파일', title: '학급 운영 계획서 제출', notice: '양식에 맞춰 계획서를 내 주세요.', due: due, courseName: '', courseFrom: '', courseTo: '', courseHours: '', cols: [], jobTypes: [] };
+      return { code: 200, data: { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(draft) }] } };
+    },
+  };
+
   var files = {
+    hwpxSections: function (base64) {
+      var text = plainText(base64);
+      return text === '' ? null : ['<hp:p><hp:t>' + text.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</hp:t></hp:p>'];
+    },
     save: function (ownerId, fileName, mimeType, base64) {
       var id = 'demo-' + platform.randomHex(6);
       fileItems[id] = { fileName: fileName, mimeType: mimeType, base64: base64 };
@@ -197,7 +229,7 @@
     sha256Hex: sha256Hex,
     handle: function (request) {
       // 실제 뒷단처럼 JSON으로 한 번 오갔다 온 값을 돌려준다.
-      var response = JSON.parse(JSON.stringify(handle(JSON.parse(JSON.stringify(request)), store, platform, files)));
+      var response = JSON.parse(JSON.stringify(handle(JSON.parse(JSON.stringify(request)), store, platform, files, ai)));
       save();
       return response;
     },

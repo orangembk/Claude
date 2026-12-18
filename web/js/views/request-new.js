@@ -1,4 +1,4 @@
-// 새 취합 요청: 종류를 고르고 대상을 정한다(연수 이수 조사, 파일 취합). 값이 맞는지는 서버가 다시 확인한다.
+// 새 취합 요청: 종류를 고르고 대상을 정한다(연수 이수 조사, 파일 취합, 표 입력 취합). 공문에서 초안을 읽어 올 수도 있다. 값이 맞는지는 서버가 다시 확인한다.
 App.showRequestNew = function () {
   var header = App.pageHeader('새 취합 요청', '연수 이수 조사는 쌓인 이수증으로 이수 여부를 바로 보여 주고, 파일 취합은 파일을, 표 입력 취합은 표에 적은 내용을 모읍니다.');
   var error = App.notice('error');
@@ -91,7 +91,7 @@ App.showRequestNew = function () {
         App.el('div', { class: 'check-grid' }, values.map(function (value, i) {
           var id = 'rq-' + key + '-' + i;
           var box = App.el('input', {
-            type: 'checkbox', class: 'check', id: id,
+            type: 'checkbox', class: 'check', id: id, 'data-cond': key, value: value,
             onchange: function () {
               cond[key] = cond[key].filter(function (x) { return x !== value; });
               if (box.checked) cond[key].push(value);
@@ -161,8 +161,75 @@ App.showRequestNew = function () {
         list,
         App.el('div', { class: 'field narrow-field' }, [App.el('label', { for: 'rq-add', text: '사람 더하기' }), adder]),
       ]);
+    // ── 공문에서 읽어 오기 ── (관리자가 공문 자동 읽기를 켰을 때만 보인다)
+    // 읽은 값은 초안일 뿐이다. 칸에 채워 넣기만 하고, 요청은 사람이 '요청 만들기'를 눌러야 만들어진다.
+    function applyDraft(d) {
+      if (d.kind === '연수') kindCourse.input.checked = true;
+      if (d.kind === '파일') kindFile.input.checked = true;
+      if (d.kind === '표') kindTable.input.checked = true;
+      if (d.title) title.input.value = d.title;
+      if (d.notice) notice.value = d.notice;
+      if (d.due && d.due >= daysLater(0)) due.input.value = d.due;
+      if (d.kind === '연수') {
+        if (d.course.name) word.input.value = d.course.name;
+        if (d.course.from) from.input.value = d.course.from;
+        if (d.course.to) to.input.value = d.course.to;
+        if (d.course.hours) need.input.value = d.course.hours;
+      }
+      if (d.kind === '표') tableForm.fill(d.cols);
+      if (d.jobTypes.length) {
+        cond.jobTypes = d.jobTypes.slice();
+        Array.prototype.forEach.call(form.querySelectorAll('input[data-cond="jobTypes"]'), function (box) {
+          box.checked = cond.jobTypes.indexOf(box.value) !== -1;
+        });
+        preview();
+      }
+      showKind();
+    }
+    function noticeSection() {
+      var picker = App.el('input', { id: 'rq-doc', class: 'file-input', type: 'file', accept: '.pdf,.hwpx', 'aria-describedby': 'rq-doc-hint' });
+      var readError = App.notice('error');
+      var readDone = App.notice('ok');
+      var readButton = App.el('button', { class: 'btn', type: 'button', text: '읽어 오기' });
+      function stop(message) {
+        readButton.disabled = false;
+        readButton.textContent = '읽어 오기';
+        if (message) readError.set(message);
+      }
+      readButton.addEventListener('click', function () {
+        var file = picker.files && picker.files[0];
+        readError.set('');
+        readDone.set('');
+        if (!file) return stop('공문 파일을 먼저 골라 주세요.');
+        if (!/\.(pdf|hwpx)$/i.test(file.name)) return stop('공문은 PDF 또는 hwpx 파일만 읽을 수 있습니다. hwp 파일은 한글에서 PDF로 저장해 올려 주세요.');
+        if (file.size > 10485760) return stop('파일이 10MB보다 큽니다. 더 작은 파일로 올려 주세요.');
+        if (file.size === 0) return stop('파일 내용이 비어 있습니다. 다시 골라 주세요.');
+        readButton.disabled = true;
+        readButton.textContent = '읽는 중…';
+        App.readBase64(file).then(function (base64) {
+          return App.api.call('notice.read', { fileName: file.name, mimeType: file.type, base64: base64 });
+        }).then(function (draft) {
+          if (!App.isCurrentPage('new')) return;
+          applyDraft(draft);
+          stop('');
+          readDone.set('공문에서 읽었습니다. 확인하고 고쳐 주세요.' + (draft.kind ? '' : ' 종류는 알아내지 못했으니 직접 골라 주세요.'));
+        }).catch(function (err) {
+          stop(err.code === 'AUTH' ? '' : err.message);
+        });
+      });
+      return App.el('section', { class: 'card pad stack-s', 'aria-labelledby': 'rq-doc-title' }, [
+        App.el('h2', { id: 'rq-doc-title', text: '공문에서 읽어 오기 (선택)' }),
+        App.el('p', { class: 'sub', text: '공문 파일을 올리면 AI가 읽어서 아래 칸을 초안으로 채웁니다. 요청은 저절로 만들어지지 않습니다.' }),
+        App.el('div', { class: 'field' }, [App.el('label', { for: 'rq-doc', text: '공문 파일' }), picker]),
+        App.el('p', { id: 'rq-doc-hint', class: 'hint', text: 'PDF 또는 hwpx · 10MB까지. 공문 내용은 AI(Claude)로 보내지고, 여기에는 저장되지 않습니다. 개인 정보가 든 공문은 올리지 마세요.' }),
+        App.el('div', { class: 'row' }, [readButton]),
+        readError, readDone,
+      ]);
+    }
+
     var submit = App.el('button', { class: 'btn btn-primary', type: 'submit', text: '요청 만들기' });
     var form = App.el('form', { class: 'stack', novalidate: true, 'aria-label': '새 취합 요청' }, [
+      options.noticeRead ? noticeSection() : null,
       section('종류', [kinds]),
       section('안내', [
         title.wrap,
