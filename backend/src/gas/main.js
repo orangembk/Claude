@@ -64,3 +64,24 @@ function 설치_3_드라이브권한() {
     throw new Error('드라이브에 저장은 되지만 파일에서 글자를 읽지 못했습니다. 이 문구를 개발자에게 그대로 전해 주세요. ' + (files.lastError() || '(읽은 글자가 비어 있음)'));
   }
 }
+
+// 2단계-나 설치: 엑셀 서식을 읽고 채우는 권한(다른 스프레드시트를 만들고 여는 권한)을 한 번 허용받는다. 확인용 파일은 바로 지운다.
+function 설치_4_엑셀권한() {
+  var files = makeDriveFiles();
+  var sample = buildXlsx('확인', [['이름', '이수일'], ['확인', '']]);
+  var problem = '';
+  var rows = files.sheetRows('설치확인.xlsx', sample);
+  if (!rows || !rows[0] || String(rows[0][0]).indexOf('이름') === -1) problem = '서식 읽기';
+  if (!problem && !files.sheetFill('설치확인.xlsx', sample, [{ row: 1, col: 1, value: '2026-01-01' }])) problem = '서식 채우기';
+  if (!problem) {
+    var id = files.save('설치확인', '설치확인.txt', 'text/plain', Utilities.base64Encode('취합함 설치 확인', Utilities.Charset.UTF_8));
+    try {
+      if (!files.zip([{ fileId: id, name: '확인.txt' }]).base64) problem = '묶기';
+    } finally {
+      files.remove(id);
+    }
+  }
+  if (problem) {
+    throw new Error('엑셀 서식을 읽거나 채우지 못했습니다. 이 문구를 개발자에게 그대로 전해 주세요. ' + problem + ' 단계: ' + (files.lastError() || '(까닭이 남지 않음)'));
+  }
+}

@@ -177,7 +177,7 @@ function makeFakeDrive() {
   const nodes = {};
   const props = {};
   let seq = 0;
-  const drive = { nodes, props, calls: [], ocrText: '', failCopy: false, failExport: false };
+  const drive = { nodes, props, calls: [], ocrText: '', failCopy: false, failExport: false, failOpen: false, sheetValues: [['이름', '이수일'], ['확인', '']], written: [], flushed: 0, zipped: [] };
   const iter = (list) => { let i = 0; return { hasNext: () => i < list.length, next: () => list[i++] }; };
   const wrap = (n) => (n.kind === 'folder' ? folderApi(n) : fileApi(n));
   const add = (n) => { n.id = 'id' + (++seq); n.trashed = false; nodes[n.id] = n; return n; };
@@ -195,7 +195,8 @@ function makeFakeDrive() {
     getMimeType: () => n.mimeType,
     isTrashed: () => n.trashed,
     setTrashed: (v) => { n.trashed = v; },
-    getBlob: () => ({ getBytes: () => n.bytes }),
+    getSize: () => n.bytes.length,
+    getBlob: () => ({ name: n.name, getBytes: () => n.bytes, setName(name) { this.name = name; return this; } }),
   });
   const root = add({ kind: 'folder', name: '내 드라이브', parent: null });
   const get = (id, kind) => {
@@ -211,6 +212,20 @@ function makeFakeDrive() {
       setProperty: (k, v) => { props[k] = String(v); },
     }) },
     ScriptApp: { getOAuthToken: () => 'fake-token' },
+    SpreadsheetApp: {
+      flush: () => { drive.flushed++; },
+      openById: (id) => {
+        const n = nodes[id];
+        if (drive.failOpen || !n || n.mimeType !== 'application/vnd.google-apps.spreadsheet') throw new Error('열 수 없음');
+        return { getSheets: () => [{
+          getDataRange: () => ({ getDisplayValues: () => drive.sheetValues.map((r) => r.slice()) }),
+          getRange: (row, col) => {
+            const cell = { row, col, format: '' };
+            return { setNumberFormat(f) { cell.format = f; return this; }, setValue(v) { cell.value = v; drive.written.push(cell); return this; } };
+          },
+        }] };
+      },
+    },
     UrlFetchApp: { fetch: (url, options) => {
       drive.calls.push({ url, options });
       if (drive.onFetch) drive.onFetch(url);
@@ -219,12 +234,16 @@ function makeFakeDrive() {
         if (drive.failCopy) return response(403, '{"error":{}}');
         const source = nodes[copy[1]];
         const body = JSON.parse(options.payload);
-        const doc = add({ kind: 'file', name: body.name, parent: source.parent, bytes: [], mimeType: body.mimeType, copiedFrom: source.id });
+        const doc = add({ kind: 'file', name: body.name, parent: body.parents ? body.parents[0] : source.parent, bytes: [], mimeType: body.mimeType, copiedFrom: source.id });
         return response(200, JSON.stringify({ id: doc.id }));
       }
       if (/\/export\?/.test(url)) {
         if (drive.failExport) throw new Error('export 실패');
         const doc = nodes[/files\/([^/?]+)\/export/.exec(url)[1]];
+        if (doc.mimeType === 'application/vnd.google-apps.spreadsheet') {
+          const out = Buffer.from('XLSX:' + JSON.stringify(drive.written), 'utf8');
+          return { getResponseCode: () => 200, getContentText: () => '', getContent: () => Array.from(out) };
+        }
         const source = Object.values(nodes).find((n) => n.kind === 'file' && n.id === doc.copiedFrom);
         // 글자 파일은 내용 그대로, 그 밖에는 정해 둔 글자를 돌려준다.
         const text = source && source.mimeType === 'text/plain' ? Buffer.from(source.bytes).toString('utf8') : drive.ocrText;
@@ -237,6 +256,7 @@ function makeFakeDrive() {
       base64Decode: (s) => Array.from(Buffer.from(s, 'base64')),
       base64Encode: (v) => Buffer.from(v).toString('base64'),
       newBlob: (bytes, mimeType, name) => ({ bytes, mimeType, name }),
+      zip: (blobs, name) => { drive.zipped = blobs.map((x) => x.name); return { getBytes: () => Array.from(Buffer.from('ZIP:' + drive.zipped.join('|'), 'utf8')) }; },
     },
   };
   drive.live = () => Object.values(nodes).filter((n) => !n.trashed);

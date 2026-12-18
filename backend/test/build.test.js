@@ -30,6 +30,7 @@ function loadBuilt(ss, drive) {
   if (drive) {
     Object.assign(ctx.Utilities, drive.globals.Utilities);
     for (const name of ['DriveApp', 'PropertiesService', 'ScriptApp', 'UrlFetchApp']) ctx[name] = drive.globals[name];
+    Object.assign(ctx.SpreadsheetApp, drive.globals.SpreadsheetApp);
   }
   vm.createContext(ctx);
   vm.runInContext(source, ctx);
@@ -124,4 +125,26 @@ test('설치_3_드라이브권한: 확인용 파일을 만들었다가 지운다
   assert.strictEqual(drive.calls.length, 2);
   assert.deepStrictEqual(drive.live().filter((n) => n.kind === 'file'), []);
   assert.ok(drive.live().some((n) => drive.pathOf(n) === '취합함/이수증/설치확인'));
+});
+
+test('설치_4_엑셀권한: 서식을 읽고 채우고 묶을 수 있는지 확인한다', () => {
+  const drive = makeFakeDrive();
+  const { ctx } = loadBuilt(makeFakeSpreadsheet({}), drive);
+  ctx['설치_4_엑셀권한']();
+  assert.strictEqual(drive.live().filter((n) => n.kind === 'file').length, 0);
+  assert.strictEqual(drive.written.length, 1);
+  drive.sheetValues = [['다른', '값']];
+  assert.throws(() => ctx['설치_4_엑셀권한'](), /엑셀 서식을 읽거나 채우지 못했습니다/);
+  drive.sheetValues = [['이름', '이수일']];
+  drive.failExport = true;
+  assert.throws(() => ctx['설치_4_엑셀권한'](), /엑셀 서식을 읽거나 채우지 못했습니다/);
+  drive.failExport = false;
+  drive.failCopy = true;
+  assert.throws(() => ctx['설치_4_엑셀권한'](), /엑셀 서식을 읽거나 채우지 못했습니다[\s\S]*403/);
+});
+test('합친 파일에 2단계-나 코드가 순서대로 들어 있다', () => {
+  const code = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'dist', 'Code.gs'), 'utf8');
+  const at = ['core/certs.js', 'core/targets.js', 'core/requests.js', 'core/survey.js', 'core/xlsx.js', 'core/template.js', 'core/bundle.js', 'core/router.js', 'gas/files.js'].map((f) => code.indexOf('// ===== ' + f + ' ====='));
+  assert.strictEqual(at.every((x) => x !== -1), true);
+  assert.deepStrictEqual(at, at.slice().sort((a, b) => a - b));
 });

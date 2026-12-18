@@ -3,6 +3,8 @@
 
 var DRIVE_API_ = 'https://www.googleapis.com/drive/v3/files/';
 var TEMP_DOC_NAME_ = '임시-글자뽑기';
+var TEMP_SHEET_NAME_ = '임시-서식';
+var XLSX_MIME_ = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 // 만들 때는 구글 서비스를 건드리지 않는다(로그인 같은 요청은 드라이브 없이 돈다).
 // lock을 넘기면 드라이브에 저장하고 글자를 뽑는 느린 일을 하는 동안 잠금을 풀어, 다른 사람의 요청이 기다리지 않게 한다.
@@ -102,6 +104,38 @@ function makeDriveFiles(lock) {
     }
   }
 
+  // 엑셀 파일을 임시 폴더에 두고 구글 시트로 바꾼 사본을 만든 뒤 work(시트 id)를 돌린다.
+  // 끝나면(실패해도) 임시 파일 둘을 휴지통으로 보낸다. 실패하면 까닭을 남기고 null.
+  function withTempSheet(base64, work) {
+    var tempId = '';
+    var sheetId = '';
+    lastError = '';
+    try {
+      var folder = folderFor(['취합함', '임시']);
+      var blob = Utilities.newBlob(Utilities.base64Decode(base64), XLSX_MIME_, TEMP_SHEET_NAME_ + '.xlsx');
+      tempId = folder.createFile(blob).getId();
+      var copied = UrlFetchApp.fetch(DRIVE_API_ + encodeURIComponent(tempId) + '/copy', {
+        method: 'post',
+        contentType: 'application/json',
+        headers: auth(),
+        payload: JSON.stringify({ mimeType: 'application/vnd.google-apps.spreadsheet', name: TEMP_SHEET_NAME_, parents: [folder.getId()] }),
+        muteHttpExceptions: true,
+      });
+      if (copied.getResponseCode() !== 200) { failed('시트로 바꾸기', copied); return null; }
+      sheetId = JSON.parse(copied.getContentText()).id || '';
+      if (!sheetId) { failed('시트로 바꾸기', copied); return null; }
+      return work(sheetId);
+    } catch (e) {
+      lastError = '엑셀 서식 처리 중 오류: ' + (e && e.message ? e.message : e);
+      if (typeof console !== 'undefined') console.error(lastError);
+      return null;
+    } finally {
+      [sheetId, tempId].forEach(function (id) {
+        if (id) { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) { /* 이미 없음 */ } }
+      });
+    }
+  }
+
   // 실패한 까닭을 남긴다(실행 기록과 lastError). 이수증 내용이 아니라 구글의 오류 답만 담는다.
   function failed(step, response) {
     lastError = step + ' 실패: HTTP ' + response.getResponseCode() + ' ' + String(response.getContentText()).slice(0, 300);
@@ -136,5 +170,56 @@ function makeDriveFiles(lock) {
     },
 
     remove: function (fileId) { trash(fileId); },
+
+    size: function (fileId) {
+      var file = liveFile(fileId);
+      return file ? file.getSize() : -1;
+    },
+
+    // entries: [{fileId, name}] -> {base64, missing}. 원래 파일의 이름은 바꾸지 않는다.
+    zip: function (entries) {
+      return outsideLock(function () {
+        var blobs = [];
+        var missing = [];
+        entries.forEach(function (entry) {
+          var file = liveFile(entry.fileId);
+          if (file) blobs.push(file.getBlob().setName(entry.name));
+          else missing.push(entry.name);
+        });
+        return { base64: Utilities.base64Encode(Utilities.zip(blobs, 'bundle.zip').getBytes()), missing: missing };
+      });
+    },
+
+    // 엑셀 첫 시트의 보이는 값(최대 300줄 × 40칸). 못 읽으면 null.
+    sheetRows: function (fileName, base64) {
+      return outsideLock(function () {
+        return withTempSheet(base64, function (sheetId) {
+          var values = SpreadsheetApp.openById(sheetId).getSheets()[0].getDataRange().getDisplayValues();
+          return values.slice(0, 300).map(function (row) {
+            return row.slice(0, 40).map(function (cell) { return String(cell === null || cell === undefined ? '' : cell); });
+          });
+        });
+      });
+    },
+
+    // cells: [{row, col, value}] (0부터). 글자로 써넣은 엑셀을 base64로. 실패하면 null.
+    sheetFill: function (fileName, base64, cells) {
+      return outsideLock(function () {
+        return withTempSheet(base64, function (sheetId) {
+          var sheet = SpreadsheetApp.openById(sheetId).getSheets()[0];
+          cells.forEach(function (cell) {
+            sheet.getRange(cell.row + 1, cell.col + 1).setNumberFormat('@').setValue(String(cell.value));
+          });
+          SpreadsheetApp.flush();
+          var exported = UrlFetchApp.fetch(DRIVE_API_ + encodeURIComponent(sheetId) + '/export?mimeType=' + encodeURIComponent(XLSX_MIME_), {
+            method: 'get',
+            headers: auth(),
+            muteHttpExceptions: true,
+          });
+          if (exported.getResponseCode() !== 200) { failed('엑셀로 내보내기', exported); return null; }
+          return Utilities.base64Encode(exported.getContent());
+        });
+      });
+    },
   };
 }

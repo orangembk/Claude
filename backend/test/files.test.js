@@ -108,3 +108,74 @@ test('extractText: 실패한 까닭을 lastError에 남긴다', () => {
   files.extractText(id);
   assert.strictEqual(files.lastError(), '');
 });
+
+// ── 묶음과 엑셀 서식 ──
+const un64 = (s) => Buffer.from(s, 'base64').toString('utf8');
+test('size: 파일 크기. 없거나 휴지통에 간 파일은 -1', () => {
+  const { drive, files } = setup();
+  const id = files.save('김하늘', 'a.pdf', 'application/pdf', b64('12345'));
+  assert.strictEqual(files.size(id), 5);
+  drive.nodes[id].trashed = true;
+  assert.strictEqual(files.size(id), -1);
+  assert.strictEqual(files.size('없는id'), -1);
+  assert.strictEqual(files.size(''), -1);
+});
+test('zip: 살아 있는 파일만 새 이름으로 묶고, 없는 파일은 알려 준다', () => {
+  const { drive, files } = setup();
+  const a = files.save('김하늘', 'a.pdf', 'application/pdf', b64('1'));
+  const b = files.save('박서연', 'b.jpg', 'image/jpeg', b64('2'));
+  const r = files.zip([{ fileId: a, name: '교원_김하늘_아동학대.pdf' }, { fileId: '없음', name: '교원_이준호_아동학대.pdf' }, { fileId: b, name: '교원_박서연_아동학대.jpg' }]);
+  assert.strictEqual(un64(r.base64), 'ZIP:교원_김하늘_아동학대.pdf|교원_박서연_아동학대.jpg');
+  assert.deepStrictEqual([...r.missing], ['교원_이준호_아동학대.pdf']);
+  assert.strictEqual(drive.nodes[a].name, 'a.pdf');
+});
+test('sheetRows: 엑셀을 구글 시트로 바꿔 보이는 값을 읽고 임시 파일을 치운다', () => {
+  const { drive, files } = setup();
+  drive.sheetValues = Array.from({ length: 320 }, (_, r) => Array.from({ length: 45 }, (_, c) => r + ':' + c));
+  const rows = files.sheetRows('서식.xlsx', b64('엑셀내용'));
+  assert.strictEqual(rows.length, 300);
+  assert.strictEqual(rows[0].length, 40);
+  assert.strictEqual(rows[299][39], '299:39');
+  const temp = Object.values(drive.nodes).filter((n) => n.kind === 'file');
+  assert.deepStrictEqual(temp.map((n) => drive.pathOf(n)).sort(), ['취합함/임시/임시-서식', '취합함/임시/임시-서식.xlsx']);
+  assert.strictEqual(temp.every((n) => n.trashed), true);
+  const copy = drive.calls.find((c) => /\/copy/.test(c.url));
+  assert.strictEqual(JSON.parse(copy.options.payload).mimeType, 'application/vnd.google-apps.spreadsheet');
+});
+test('sheetRows: 어느 단계가 실패해도 null을 돌려주고 임시 파일을 남기지 않는다', () => {
+  const { drive, files } = setup();
+  drive.failCopy = true;
+  assert.strictEqual(files.sheetRows('서식.xlsx', b64('x')), null);
+  assert.match(files.lastError(), /403/);
+  drive.failCopy = false;
+  drive.failOpen = true;
+  assert.strictEqual(files.sheetRows('서식.xlsx', b64('x')), null);
+  assert.match(files.lastError(), /열 수 없음/);
+  assert.strictEqual(drive.live().filter((n) => n.kind === 'file').length, 0);
+});
+test('sheetFill: 칸을 글자로 써넣고 엑셀로 돌려받는다', () => {
+  const { drive, files } = setup();
+  const out = files.sheetFill('서식.xlsx', b64('x'), [{ row: 1, col: 1, value: '2026-01-01' }, { row: 2, col: 0, value: '=1+1' }]);
+  assert.deepStrictEqual(drive.written.map((w) => ({ ...w })), [{ row: 2, col: 2, format: '@', value: '2026-01-01' }, { row: 3, col: 1, format: '@', value: '=1+1' }]);
+  assert.strictEqual(drive.flushed, 1);
+  assert.match(un64(out), /^XLSX:/);
+  assert.match(drive.calls[drive.calls.length - 1].url, /export\?mimeType=application%2Fvnd\.openxmlformats-officedocument\.spreadsheetml\.sheet/);
+  assert.strictEqual(drive.live().filter((n) => n.kind === 'file').length, 0);
+});
+test('sheetFill: 내보내기가 실패하면 null이고 임시 파일은 치운다', () => {
+  const { drive, files } = setup();
+  drive.failExport = true;
+  assert.strictEqual(files.sheetFill('서식.xlsx', b64('x'), []), null);
+  assert.notStrictEqual(files.lastError(), '');
+  assert.strictEqual(drive.live().filter((n) => n.kind === 'file').length, 0);
+});
+test('묶음과 서식 일도 잠금을 풀고 한다', () => {
+  const drive = makeFakeDrive();
+  const log = [];
+  const lock = { releaseLock: () => log.push('풀기'), waitLock: () => log.push('잡기') };
+  const files = loadCore(['files.js'], drive.globals).makeDriveFiles(lock);
+  files.zip([]);
+  files.sheetRows('a.xlsx', b64('x'));
+  files.sheetFill('a.xlsx', b64('x'), []);
+  assert.deepStrictEqual(log, ['풀기', '잡기', '풀기', '잡기', '풀기', '잡기']);
+});
