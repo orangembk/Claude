@@ -328,6 +328,55 @@ function tablePeople_(store, platform, files, requestRow) {
   return { setup: setup, people: people, lines: kept, stateOf: stateOf };
 }
 
+// 합계: 선택 칸은 항목마다 몇 줄인지 세고, 숫자 칸은 더한다. 학년(과 반) 칸이 미리 들어 있으면 그 묶음별로도 낸다.
+// [{col, type, heads, groups: [{label, values}]}]. 값은 모두 글자.
+function tableTotals_(setup, lines) {
+  var gradeAt = -1;
+  var klassAt = -1;
+  setup.cols.forEach(function (c, k) {
+    if (c.preset && c.name === '학년' && gradeAt === -1) gradeAt = k;
+    if (c.preset && c.name === '반' && klassAt === -1) klassAt = k;
+  });
+  var groups = [];
+  if (gradeAt !== -1) {
+    var at = {};
+    lines.forEach(function (l) {
+      var label = classLabel_(l.values[gradeAt], klassAt === -1 ? '' : l.values[klassAt]);
+      if (at[label] === undefined) { at[label] = groups.length; groups.push({ label: label, lines: [] }); }
+      groups[at[label]].lines.push(l);
+    });
+  }
+  groups.push({ label: '전체', lines: lines });
+  var out = [];
+  setup.cols.forEach(function (c, k) {
+    if (c.preset) return;
+    if (c.type === '선택') {
+      out.push({ col: c.name, type: '선택', heads: c.options.concat(['총수량', '안 고름']), groups: groups.map(function (g) {
+        var counts = c.options.map(function () { return 0; });
+        var blank = 0;
+        g.lines.forEach(function (l) {
+          var i = c.options.indexOf(l.values[k]);
+          if (i === -1) blank++; else counts[i]++;
+        });
+        return { label: g.label, values: counts.concat([g.lines.length - blank, blank]).map(String) };
+      }) });
+    } else if (c.type === '숫자') {
+      out.push({ col: c.name, type: '숫자', heads: ['합계', '적은 줄', '빈 줄'], groups: groups.map(function (g) {
+        var sum = 0;
+        var filled = 0;
+        g.lines.forEach(function (l) {
+          var n = Number(l.values[k]);
+          if (l.values[k] === '' || isNaN(n)) return;
+          sum += n;
+          filled++;
+        });
+        return { label: g.label, values: [String(Math.round(sum * 1000000) / 1000000), String(filled), String(g.lines.length - filled)] };
+      }) });
+    }
+  });
+  return out;
+}
+
 function tableResult(store, platform, files, requestRow) {
   var t = tablePeople_(store, platform, files, requestRow);
   if (!t) return fail('NOT_FOUND', TABLE_GONE_);
@@ -340,6 +389,7 @@ function tableResult(store, platform, files, requestRow) {
       total: t.people.filter(function (p) { return counted.indexOf(p.state) !== -1; }).length,
     },
     table: { cols: t.setup.cols, rows: t.lines.map(function (l) { return { owner: l.owner, values: l.values }; }) },
+    totals: tableTotals_(t.setup, t.lines),
   });
 }
 
@@ -350,7 +400,14 @@ function tableExcel(store, platform, files, user, id) {
   if (!t) return fail('NOT_FOUND', TABLE_GONE_);
   var rows = [['담당'].concat(t.setup.cols.map(function (c) { return c.name; }), ['상태'])];
   t.lines.forEach(function (l) { rows.push([l.owner].concat(l.values, [t.stateOf[l.owner] || ''])); });
-  return ok({ fileName: safeFileName_(row['제목']) + '_표.xlsx', base64: buildXlsx('표', rows) });
+  // 합계 시트: 칸마다 머리글 한 줄, 묶음마다 한 줄, 사이에 빈 줄.
+  var sums = [];
+  tableTotals_(t.setup, t.lines).forEach(function (total) {
+    if (sums.length > 0) sums.push([]);
+    sums.push([total.col].concat(total.heads));
+    total.groups.forEach(function (g) { sums.push([g.label].concat(g.values)); });
+  });
+  return ok({ fileName: safeFileName_(row['제목']) + '_표.xlsx', base64: buildXlsx('표', rows, sums.length > 0 ? [{ name: '합계', rows: sums }] : []) });
 }
 
 // 내 할 일에 보일 한 줄. 내 줄이 없으면 null.

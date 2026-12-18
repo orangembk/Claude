@@ -226,3 +226,41 @@ test('request.create: 학생 취합의 잘못된 값', () => {
   assert.strictEqual(msg({ cols: [] }), '칸을 하나 이상 만들어 주세요.');
   assert.strictEqual(t.store.tabs.요청.length, 0);
 });
+
+// ── 합계: 선택 칸은 항목마다 세고, 숫자 칸은 더한다 ──
+test('request.result: 학생 취합은 선택 칸을 학년별·전체로 세고 숫자 칸을 더한다', () => {
+  const t = withRoster();
+  const made = t.make({ cols: [{ name: '사이즈', type: '선택', options: ['S', 'M', 'L'] }, { name: '수량', type: '숫자' }, { name: '비고', type: '글자' }] });
+  const id = made.data.request.id;
+  const save = (who, rows) => assert.strictEqual(t.call('request.table.save', t.as(who), { id, rows }).ok, true);
+  const mine = (who) => t.call('request.table.get', t.as(who), { id }).data.rows;
+  const k = mine('김하늘');
+  save('김하늘', [{ row: k[0].row, values: ['', '', '', 'M', '2', 'x'] }, { row: k[1].row, values: ['', '', '', 'M', '0.5', ''] }]);
+  const d = mine('정다은');
+  save('정다은', [{ row: d[0].row, values: ['', '', '', 'S', '', ''] }]);
+  const totals = t.call('request.result', t.as('박서연'), { id }).data.totals;
+  assert.deepStrictEqual(totals, [
+    { col: '사이즈', type: '선택', heads: ['S', 'M', 'L', '총수량', '안 고름'], groups: [
+      { label: '1학년', values: ['1', '0', '0', '1', '0'] }, { label: '3학년', values: ['0', '2', '0', '2', '0'] }, { label: '전체', values: ['1', '2', '0', '3', '0'] },
+    ] },
+    { col: '수량', type: '숫자', heads: ['합계', '적은 줄', '빈 줄'], groups: [
+      { label: '1학년', values: ['0', '0', '1'] }, { label: '3학년', values: ['2.5', '2', '0'] }, { label: '전체', values: ['2.5', '2', '1'] },
+    ] },
+  ]);
+});
+test('request.result: 한 사람이 한 줄 요청은 전체 합계만 준다', () => {
+  const t = ready(ONE);
+  const row = t.get('김하늘').data.rows[0].row;
+  t.save('김하늘', [{ row, values: ['참가', '3', ''] }]);
+  assert.deepStrictEqual(t.result().data.totals, [
+    { col: '참가', type: '선택', heads: ['참가', '불참', '총수량', '안 고름'], groups: [{ label: '전체', values: ['1', '0', '1', '3'] }] },
+    { col: '인원', type: '숫자', heads: ['합계', '적은 줄', '빈 줄'], groups: [{ label: '전체', values: ['3', '1', '3'] }] },
+  ]);
+});
+test('request.table.excel: 합계 시트가 함께 들어간다', () => {
+  const t = ready(ONE);
+  const x = t.call('request.table.excel', t.as('박서연'), { id: t.id });
+  const raw = Buffer.from(x.data.base64, 'base64').toString('utf8');
+  assert.ok(raw.includes('xl/worksheets/sheet2.xml'));
+  assert.ok(raw.includes('총수량'));
+});

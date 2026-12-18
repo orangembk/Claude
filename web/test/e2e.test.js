@@ -1438,6 +1438,11 @@ test('표 입력 취합을 만들고 대상자가 적어 제출하면 결과에 
   await summary(page, '제출한 사람 1명 / 대상 4명').waitFor();
   assert.strictEqual((await resultRow(page, '이준호').locator('.pill').textContent()).trim(), '제출함');
   await page.getByRole('table', { name: '모인 표' }).getByText('도시락 준비').waitFor();
+  const sum = page.getByRole('table', { name: '합계 · 참가' });
+  await sum.waitFor();
+  assert.deepStrictEqual(await sum.locator('thead th').allTextContents(), ['', '참가', '불참', '총수량', '안 고름']);
+  assert.deepStrictEqual(await sum.locator('tr[data-group="전체"] td').allTextContents(), ['1', '0', '1', '3']);
+  assert.strictEqual(await page.getByRole('table', { name: '합계 · 비고' }).count(), 0);
   const [x] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '엑셀 받기' }).click()]);
   assert.strictEqual(x.suggestedFilename(), '방과후 지도 희망 조사_표.xlsx');
   assert.deepStrictEqual(errors, []);

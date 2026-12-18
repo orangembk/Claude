@@ -100,9 +100,11 @@ function columnName_(index) {
   return name;
 }
 
-// rows: 글자의 2차원 배열. 모든 칸을 글자로 쓴다(=로 시작해도 수식이 되지 않는다). 첫 줄은 굵게.
-function buildXlsx(sheetName, rows) {
-  var name = xmlText_(String(sheetName || '').replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 31).trim() || 'Sheet1').replace(/"/g, '&quot;');
+function sheetName_(text) {
+  return xmlText_(String(text || '').replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 31).trim() || 'Sheet1').replace(/"/g, '&quot;');
+}
+
+function sheetXml_(rows) {
   var widest = 1;
   var body = rows.map(function (row, r) {
     if (row.length > widest) widest = row.length;
@@ -112,6 +114,13 @@ function buildXlsx(sheetName, rows) {
   }).join('');
   var cols = '';
   for (var c = 0; c < widest; c++) cols += '<col min="' + (c + 1) + '" max="' + (c + 1) + '" width="18" customWidth="1"/>';
+  return '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>' + cols + '</cols><sheetData>' + body + '</sheetData></worksheet>';
+}
+
+// rows: 글자의 2차원 배열. 모든 칸을 글자로 쓴다(=로 시작해도 수식이 되지 않는다). 첫 줄은 굵게.
+// more: 더 넣을 시트 [{name, rows}] (없어도 된다).
+function buildXlsx(sheetName, rows, more) {
+  var sheets = [{ name: sheetName, rows: rows }].concat(more || []);
   var X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
   var MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
   var REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -119,18 +128,21 @@ function buildXlsx(sheetName, rows) {
   var files = [
     ['[Content_Types].xml', X + '<Types xmlns="' + PKG + 'content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' +
       '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
-      '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+      sheets.map(function (sheet, i) { return '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'; }).join('') +
       '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
     ['_rels/.rels', X + '<Relationships xmlns="' + PKG + 'relationships"><Relationship Id="rId1" Type="' + REL + '/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
-    ['xl/workbook.xml', X + '<workbook xmlns="' + MAIN + '" xmlns:r="' + REL + '"><sheets><sheet name="' + name + '" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+    ['xl/workbook.xml', X + '<workbook xmlns="' + MAIN + '" xmlns:r="' + REL + '"><sheets>' + sheets.map(function (sheet, i) {
+      return '<sheet name="' + sheetName_(sheet.name) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i === 0 ? 1 : i + 2) + '"/>';
+    }).join('') + '</sheets></workbook>'],
     ['xl/_rels/workbook.xml.rels', X + '<Relationships xmlns="' + PKG + 'relationships"><Relationship Id="rId1" Type="' + REL + '/worksheet" Target="worksheets/sheet1.xml"/>' +
-      '<Relationship Id="rId2" Type="' + REL + '/styles" Target="styles.xml"/></Relationships>'],
+      '<Relationship Id="rId2" Type="' + REL + '/styles" Target="styles.xml"/>' + sheets.slice(1).map(function (sheet, i) {
+        return '<Relationship Id="rId' + (i + 3) + '" Type="' + REL + '/worksheet" Target="worksheets/sheet' + (i + 2) + '.xml"/>';
+      }).join('') + '</Relationships>'],
     ['xl/styles.xml', X + '<styleSheet xmlns="' + MAIN + '"><fonts count="2"><font><sz val="11"/><name val="맑은 고딕"/></font><font><b/><sz val="11"/><name val="맑은 고딕"/></font></fonts>' +
       '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
       '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
       '<cellXfs count="2"><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>'],
-    ['xl/worksheets/sheet1.xml', X + '<worksheet xmlns="' + MAIN + '"><cols>' + cols + '</cols><sheetData>' + body + '</sheetData></worksheet>'],
-  ];
+  ].concat(sheets.map(function (sheet, i) { return ['xl/worksheets/sheet' + (i + 1) + '.xml', X + sheetXml_(sheet.rows)]; }));
   return bytesToBase64_(zipStore_(files.map(function (f) { return { name: f[0], bytes: utf8Bytes_(f[1]) }; })));
 }
 

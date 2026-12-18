@@ -72,3 +72,11 @@ test('request.excel: 조사 현황을 엑셀로', () => {
   assert.strictEqual(cells.length, 6);
   assert.strictEqual(t.call('request.excel', t.as('이준호'), { id }).error.code, 'NOT_FOUND');
 });
+test('buildXlsx: 시트를 더 넣을 수 있다', () => {
+  const z = unzip(core.buildXlsx('표', [['이름'], ['김하늘']], [{ name: '합계', rows: [['사이즈', 'S'], ['전체', '2']] }]));
+  assert.ok(z['xl/worksheets/sheet2.xml'].includes('전체'));
+  assert.ok(z['xl/workbook.xml'].includes('<sheet name="합계" sheetId="2" r:id="rId3"/>'));
+  assert.ok(z['xl/_rels/workbook.xml.rels'].includes('Id="rId3"') && z['xl/_rels/workbook.xml.rels'].includes('worksheets/sheet2.xml'));
+  assert.ok(z['[Content_Types].xml'].includes('/xl/worksheets/sheet2.xml'));
+  assert.ok(z['xl/worksheets/sheet1.xml'].includes('김하늘'));
+});

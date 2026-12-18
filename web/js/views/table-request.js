@@ -315,6 +315,21 @@ App.tableResultParts = function (data, onError) {
       ]),
     ]),
   ]);
+  // 합계: 선택 칸은 항목별 수량, 숫자 칸은 더한 값. 서버가 계산해 준 것을 그대로 보여 준다.
+  var totals = (data.totals || []).length ? App.el('section', { class: 'stack-s', 'aria-label': '합계' }, [App.el('h2', { text: '합계' })].concat(data.totals.map(function (total) {
+    return App.el('div', { class: 'card clip' }, [
+      App.el('div', { class: 'table-wrap' }, [
+        App.el('table', { class: 't t-compact t-sum' }, [
+          App.el('caption', { class: 'sum-caption', text: '합계 · ' + total.col }),
+          App.el('thead', {}, [App.el('tr', {}, [''].concat(total.heads).map(function (h) { return App.el('th', { scope: 'col', text: h }); }))]),
+          App.el('tbody', {}, total.groups.map(function (g) {
+            return App.el('tr', { 'data-group': g.label, class: g.label === '전체' ? 'sum-all' : '' }, [App.el('th', { scope: 'row', text: g.label })].concat(g.values.map(function (v) { return App.el('td', { text: v }); })));
+          })),
+        ]),
+      ]),
+    ]);
+  })).concat([App.el('p', { class: 'hint', text: '적는 대로 바로 반영됩니다. 아직 제출하지 않은 줄도 적힌 값은 셉니다.' })])) : null;
+
   return {
     facts: [
       ['기한', request.due],
@@ -327,7 +342,7 @@ App.tableResultParts = function (data, onError) {
     canEditTargets: request.table.mode === '한줄',
     summary: '제출한 사람 ' + data.summary.done + '명 / 대상 ' + data.summary.total + '명',
     table: people,
-    after: [gathered],
+    after: [totals, gathered],
     hint: '적은 내용은 본인과 요청을 만든 사람, 관리자만 봅니다.' + (request.table.share ? ' 이 요청은 서로 보기를 켜서 대상자끼리도 봅니다.' : ''),
   };
 };
