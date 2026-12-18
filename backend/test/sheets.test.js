@@ -62,13 +62,25 @@ test('필수 머리글이 없으면 탭과 칸 이름을 알려 준다', () => {
 test('ensureTabs: 빈 스프레드시트에 탭과 기본 줄을 만든다', () => {
   const ss = makeFakeSpreadsheet({});
   core.ensureTabs(ss);
-  assert.deepStrictEqual(Object.keys(ss.sheets).sort(), ['교직원', '설정', '세션', '직종'].sort());
+  assert.deepStrictEqual(Object.keys(ss.sheets).sort(), ['교직원', '설정', '세션', '직종', '필수연수', '이수증'].sort());
+  assert.strictEqual(ss.sheets.필수연수.data.length, 17);
+  assert.deepStrictEqual(plain(ss.sheets.필수연수.data[0]), ['이름', '대상직종', '주기', '필요시간', '찾는낱말', '꾸러미']);
+  assert.deepStrictEqual(plain(ss.sheets.필수연수.data[1]), ['긴급복지', '교원', '1', '', '긴급복지', 'TRUE']);
+  assert.strictEqual(ss.sheets.이수증.data.length, 1);
+  assert.strictEqual(ss.sheets.이수증.data[0].length, 17);
   assert.deepStrictEqual(ss.sheets.교직원.data[0], STAFF);
   assert.strictEqual(ss.sheets.설정.data.length, 6);
   assert.strictEqual(ss.sheets.직종.data.length, 4);
   core.ensureTabs(ss);
   assert.strictEqual(ss.sheets.설정.data.length, 6);
   assert.strictEqual(ss.sheets.직종.data.length, 4);
+  assert.strictEqual(ss.sheets.필수연수.data.length, 17);
+});
+test('ensureTabs: 관리자가 고친 필수연수 탭에는 기본 줄을 더하지 않는다', () => {
+  const ss = makeFakeSpreadsheet({ 필수연수: [['이름', '대상직종'], ['우리학교연수', '전체']] });
+  core.ensureTabs(ss);
+  assert.strictEqual(ss.sheets.필수연수.data.length, 2);
+  assert.ok(ss.sheets.필수연수.data[0].includes('꾸러미'));
 });
 test('ensureTabs: 있는 탭은 두고 빠진 머리글만 오른쪽에 더한다', () => {
   const ss = makeFakeSpreadsheet({ 교직원: [['아이디', '직종', '메모'], ['김하늘', '교원', '그대로']] });

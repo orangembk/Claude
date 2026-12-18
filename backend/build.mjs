@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const files = [
-  'core/util.js', 'core/password.js', 'core/accounts.js', 'core/auth.js', 'core/settings.js', 'core/router.js',
+  'core/util.js', 'core/password.js', 'core/accounts.js', 'core/auth.js', 'core/settings.js', 'core/certparse.js', 'core/courses.js', 'core/router.js',
   'gas/platform.js', 'gas/sheets.js', 'gas/main.js',
 ];
 const parts = files.map((f) => `// ===== ${f} =====\n` + readFileSync(join(here, 'src', f), 'utf8').trimEnd() + '\n');
