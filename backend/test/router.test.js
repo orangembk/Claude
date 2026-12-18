@@ -110,3 +110,146 @@ test('처리 중 예외는 SERVER 오류로 바꾼다', () => {
   assert.strictEqual(r.error.code, 'SERVER');
   assert.strictEqual(r.error.message.includes('시트 고장'), false);
 });
+
+// ---- 2단계-가: 이수증과 현황 ----
+const { makeMemFiles } = require('./helpers.js');
+const CERT_TEXTS = require('./fixtures/cert-texts.js');
+const CERT_ACTIONS = ['cert.upload', 'cert.list', 'cert.confirm', 'cert.delete', 'cert.file', 'courses.list', 'status.mine', 'status.package'];
+const PDF = { fileName: '이수증.pdf', mimeType: 'application/pdf', base64: Buffer.from('가짜 PDF').toString('base64') };
+
+function setup2() {
+  const platform = makePlatform({});
+  const files = makeMemFiles();
+  const store = makeMemStore({
+    교직원: [
+      row({아이디:'김하늘', 전화뒷자리:'0123', 관리자:'TRUE'}),
+      row({아이디:'박서연', 전화뒷자리:'4821'}),
+      row({아이디:'정다은', 전화뒷자리:'0007'}),
+      row({아이디:'한지우', 직종:'공무직', 전화뒷자리:'2718'}),
+      row({아이디:'오세훈', 직종:'일반직', 전화뒷자리:'3141'}),
+      row({아이디:'이준호', 전화뒷자리:''}),
+    ],
+    세션: [], 설정: [], 필수연수: plain(core.DEFAULT_COURSES), 이수증: [],
+  });
+  core.issueAccounts(store, platform);
+  core.deactivateAccount(store, '오세훈');
+  const call = (action, token, payload) => plain(core.handle({ action, token, payload }, store, platform, files));
+  const signIn = (name, pw, change) => {
+    const token = call('login', undefined, { name, password: pw }).data.token;
+    if (change) assert.strictEqual(call('changePassword', token, { currentPassword: pw, newPassword: 'sae-bimil-99' }).ok, true);
+    return token;
+  };
+  const s = { store, platform, files, call, admin: signIn('김하늘', '0123', true), staff: signIn('박서연', '4821', true), fresh: signIn('정다은', '0007', false) };
+  s.uploadAndConfirm = (token, text, patch) => {
+    files.setText(text);
+    const cert = call('cert.upload', token, PDF).data.cert;
+    const r = call('cert.confirm', token, Object.assign({}, cert, patch || {}));
+    assert.strictEqual(r.ok, true, JSON.stringify(r));
+    return r.data.cert;
+  };
+  return s;
+}
+
+test('로그인 없이 cert.* / status.* 는 AUTH', () => {
+  const { call } = setup2();
+  CERT_ACTIONS.forEach((a) => assert.strictEqual(call(a).error.code, 'AUTH', a));
+});
+test('첫 비밀번호 변경 전에는 MUST_CHANGE_PASSWORD', () => {
+  const { call, fresh } = setup2();
+  CERT_ACTIONS.forEach((a) => assert.strictEqual(call(a, fresh).error.code, 'MUST_CHANGE_PASSWORD', a));
+});
+test('올리고 → 확인하고 → status.mine에 이수로 보인다', () => {
+  const s = setup2();
+  s.files.setText(CERT_TEXTS.SCRAMBLED_2026);
+  const up = s.call('cert.upload', s.staff, PDF);
+  assert.strictEqual(up.ok, true);
+  assert.strictEqual(up.data.read, true);
+  assert.strictEqual(s.call('status.mine', s.staff).data.package.state, '미이수');
+  assert.strictEqual(s.call('cert.confirm', s.staff, up.data.cert).ok, true);
+  const mine = s.call('status.mine', s.staff);
+  assert.deepStrictEqual(mine.data.period, { year: 2026, from: '2026-01-01', to: '2026-12-31', label: '2026년' });
+  assert.deepStrictEqual(mine.data.years, [2026, 2025, 2024]);
+  assert.deepStrictEqual(mine.data.package, { state: '이수', done: 16, total: 16, missing: [], date: '2026-03-22' });
+  assert.strictEqual(mine.data.rows.length, 16);
+  assert.deepStrictEqual(mine.data.rows[0], { course: '긴급복지', state: '이수', date: '2026-03-22', minutes: 1500, via: '꾸러미', short: false });
+  assert.deepStrictEqual(s.call('cert.list', s.staff).data.certs.map((c) => c.confirmed), [true]);
+  assert.deepStrictEqual(s.call('cert.list', s.admin).data.certs, []);
+  assert.deepStrictEqual(s.call('cert.file', s.staff, { id: up.data.cert.id }).data, PDF);
+  assert.deepStrictEqual(s.call('cert.delete', s.staff, { id: up.data.cert.id }), { ok: true, data: {} });
+  assert.strictEqual(s.call('status.mine', s.staff).data.package.state, '미이수');
+});
+test('courses.list: 내 직종에 해당하는지 함께 알려 준다', () => {
+  const s = setup2();
+  const r = s.call('courses.list', s.staff);
+  assert.strictEqual(r.data.courses.length, 16);
+  assert.deepStrictEqual(r.data.courses[0], { name: '긴급복지', inPackage: true, applies: true });
+});
+test('status.package: 모두에게 이름과 이수 여부만 보인다', () => {
+  const s = setup2();
+  s.uploadAndConfirm(s.admin, CERT_TEXTS.SCRAMBLED_2026);
+  s.uploadAndConfirm(s.staff, CERT_TEXTS.SCRAMBLED_2025, { endDate: '2026-07-15', startDate: '' });
+  const r = s.call('status.package', s.staff);
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.data.public, true);
+  assert.deepStrictEqual(r.data.years, [2026, 2025, 2024]);
+  assert.deepStrictEqual(r.data.rows, [
+    { id: '김하늘', jobType: '교원', state: '이수', date: '2026-03-22' },
+    { id: '박서연', jobType: '교원', state: '이수 · 빠진 연수 1개', date: '2026-07-15' },
+    { id: '정다은', jobType: '교원', state: '미이수', date: '' },
+    { id: '한지우', jobType: '공무직', state: '해당 없음', date: '' },
+  ]);
+  const text = JSON.stringify(r);
+  ['가상교연', '이수증.pdf', 'missing', '4대폭력', 'minutes', 'certNo'].forEach((w) => assert.ok(!text.includes(w), w));
+});
+test('꾸러미 현황을 비공개로 바꾸면 일반 교직원은 FORBIDDEN, 관리자는 본다', () => {
+  const s = setup2();
+  assert.strictEqual(s.call('admin.settings.set', s.admin, { packagePublic: false }).ok, true);
+  assert.deepStrictEqual(s.call('status.package', s.staff), { ok: false, error: { code: 'FORBIDDEN', message: '법정꾸러미 현황은 관리자만 볼 수 있게 설정되어 있습니다.' } });
+  const r = s.call('status.package', s.admin);
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.data.public, false);
+  assert.strictEqual(r.data.rows.length, 4);
+});
+test('다른 사람의 cert.file / cert.confirm / cert.delete 는 NOT_FOUND', () => {
+  const s = setup2();
+  const cert = s.uploadAndConfirm(s.staff, CERT_TEXTS.PLAIN_COURSE);
+  const before = plain(s.store.tabs.이수증);
+  assert.strictEqual(s.call('cert.file', s.admin, { id: cert.id }).error.code, 'NOT_FOUND');
+  assert.strictEqual(s.call('cert.confirm', s.admin, Object.assign({}, cert, { courseName: '바꿈' })).error.code, 'NOT_FOUND');
+  assert.strictEqual(s.call('cert.delete', s.admin, { id: cert.id }).error.code, 'NOT_FOUND');
+  assert.deepStrictEqual(plain(s.store.tabs.이수증), before);
+  assert.strictEqual(Object.keys(s.files.items).length, 1);
+});
+test('year: 2025를 주면 그해 이수증으로 판정한다', () => {
+  const s = setup2();
+  s.uploadAndConfirm(s.staff, CERT_TEXTS.SCRAMBLED_2025);
+  assert.strictEqual(s.call('status.mine', s.staff).data.package.state, '미이수');
+  const r = s.call('status.mine', s.staff, { year: 2025 });
+  assert.strictEqual(r.data.period.label, '2025년');
+  assert.strictEqual(r.data.package.state, '이수 · 빠진 연수 1개');
+  assert.deepStrictEqual(r.data.package.missing, ['4대폭력']);
+  assert.strictEqual(s.call('status.mine', s.staff, { year: '2025' }).data.period.year, 2025);
+  assert.strictEqual(s.call('status.package', s.staff, { year: 2025 }).data.rows[1].state, '이수 · 빠진 연수 1개');
+  assert.strictEqual(s.call('status.mine', s.staff, { year: 'abc' }).data.period.year, 2026);
+});
+test('year: 1999는 INVALID', () => {
+  const s = setup2();
+  const bad = { ok: false, error: { code: 'INVALID', message: '볼 수 있는 연도가 아닙니다.' } };
+  assert.deepStrictEqual(s.call('status.mine', s.staff, { year: 1999 }), bad);
+  assert.deepStrictEqual(s.call('status.package', s.staff, { year: 2027 }), bad);
+  assert.deepStrictEqual(s.call('status.package', s.staff, { year: 2023 }), bad);
+});
+test('기준 연도 시작이 03-01이면 학년도로 판정한다', () => {
+  const s = setup2();
+  s.call('admin.settings.set', s.admin, { yearStart: '03-01' });
+  s.platform.setNow(new Date('2027-02-10T00:00:00Z'));
+  const token = s.call('login', undefined, { name: '박서연', password: 'sae-bimil-99' }).data.token;
+  const r = s.call('status.mine', token);
+  assert.deepStrictEqual(r.data.period, { year: 2026, from: '2026-03-01', to: '2027-02-28', label: '2026학년도' });
+});
+test('files 없이 부른 1단계 action은 그대로 돈다', () => {
+  const s = setup2();
+  const r = core.handle({ action: 'me', token: s.staff }, s.store, s.platform);
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(core.handle({ action: 'settings.get', token: s.staff }, s.store, s.platform).ok, true);
+});

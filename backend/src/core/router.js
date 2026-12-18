@@ -1,6 +1,6 @@
 // 요청 분배와 권한 검사. 새 기능은 ACTIONS 표에 줄을 더한다.
 //   auth: 로그인 필요, beforeChange: 첫 비밀번호 변경 전에도 허용, admin: 관리자만
-//   run(ctx) -> 응답.  ctx = {store, platform, user, token, payload}
+//   run(ctx) -> 응답.  ctx = {store, platform, files, user, token, payload}
 
 var ACTIONS = {
   'login': {
@@ -61,9 +61,87 @@ var ACTIONS = {
       return r.ok ? ok(getSettings(c.store)) : fail('INVALID', r.reason);
     },
   },
+  'cert.upload': {
+    auth: true,
+    run: function (c) { return uploadCertificate(c.store, c.platform, c.files, c.user, c.payload); },
+  },
+  'cert.list': {
+    auth: true,
+    run: function (c) { return listCertificates(c.store, c.user); },
+  },
+  'cert.confirm': {
+    auth: true,
+    run: function (c) { return confirmCertificate(c.store, c.user, c.payload); },
+  },
+  'cert.delete': {
+    auth: true,
+    run: function (c) { return deleteCertificate(c.store, c.files, c.user, c.payload.id); },
+  },
+  'cert.file': {
+    auth: true,
+    run: function (c) { return certificateFile(c.store, c.files, c.user, c.payload.id); },
+  },
+  'courses.list': {
+    auth: true,
+    run: function (c) {
+      return ok({ courses: listCourses(c.store).map(function (course) {
+        return { name: course.name, inPackage: course.inPackage, applies: courseAppliesTo(course, c.user.jobType) };
+      }) });
+    },
+  },
+  'status.mine': {
+    auth: true,
+    run: function (c) {
+      var view = statusView_(c);
+      if (!view) return fail('INVALID', '볼 수 있는 연도가 아닙니다.');
+      var courses = listCourses(c.store);
+      var certRows = c.store.readAll(TAB_CERTS);
+      return ok({
+        period: view.period,
+        years: view.years,
+        // 이수번호와 이수증 번호는 싣지 않는다(이수증 목록에서 본다).
+        rows: myStatus(courses, certRows, c.user, view.period).map(function (r) {
+          return { course: r.course, state: r.state, date: r.date, minutes: r.minutes, via: r.via, short: r.short };
+        }),
+        package: packageStatus(courses, certRows, c.user, view.period),
+      });
+    },
+  },
+  'status.package': {
+    auth: true,
+    run: function (c) {
+      var isPublic = getSettings(c.store).packagePublic;
+      if (!isPublic && !c.user.isAdmin) return fail('FORBIDDEN', '법정꾸러미 현황은 관리자만 볼 수 있게 설정되어 있습니다.');
+      var view = statusView_(c);
+      if (!view) return fail('INVALID', '볼 수 있는 연도가 아닙니다.');
+      var courses = listCourses(c.store);
+      var certRows = c.store.readAll(TAB_CERTS);
+      var rows = [];
+      listStaff(c.store).forEach(function (person) {
+        if (person.status === '사용 중지' || person.status === '미발급') return;
+        var s = packageStatus(courses, certRows, person, view.period);
+        // 남에게 보이는 것은 이름·직종·이수 여부·이수일뿐이다.
+        rows.push({ id: person.id, jobType: person.jobType, state: s.state, date: s.date });
+      });
+      return ok({ period: view.period, years: view.years, public: isPublic, rows: rows });
+    },
+  },
 };
 
-function handle(request, store, platform) {
+// 요청의 year(없으면 올해)에 맞는 기준 기간. 고를 수 있는 연도는 올해와 지난 두 해. 범위 밖이면 null.
+function statusView_(c) {
+  var yearStart = getSettings(c.store).yearStart;
+  var thisYear = currentYear(yearStart, c.platform.now());
+  var years = [thisYear, thisYear - 1, thisYear - 2];
+  var asked = c.payload.year;
+  var year = thisYear;
+  if (typeof asked === 'number' && Math.floor(asked) === asked) year = asked;
+  else if (typeof asked === 'string' && /^\d{4}$/.test(asked.trim())) year = parseInt(asked.trim(), 10);
+  if (years.indexOf(year) === -1) return null;
+  return { period: periodOf(yearStart, year), years: years };
+}
+
+function handle(request, store, platform, files) {
   try {
     var req = request !== null && typeof request === 'object' ? request : {};
     var name = typeof req.action === 'string' ? req.action : '';
@@ -72,6 +150,7 @@ function handle(request, store, platform) {
     var ctx = {
       store: store,
       platform: platform,
+      files: files,
       token: req.token,
       payload: req.payload !== null && typeof req.payload === 'object' ? req.payload : {},
       user: null,
