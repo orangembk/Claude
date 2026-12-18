@@ -6,6 +6,7 @@ App.showAdmin = function () {
   var rosterOk = App.el('div', { class: 'notice notice-ok', role: 'status', hidden: true });
   var tableHolder = App.el('div', { class: 'table-wrap' });
   var settingsHolder = App.el('div', {});
+  var accessHolder = App.el('div', {}, [App.el('div', { class: 'card empty', text: '불러오는 중입니다.' })]);
 
   function say(message, items) {
     rosterError.set('');
@@ -192,7 +193,21 @@ App.showAdmin = function () {
         App.el('div', { class: 'card clip' }, [tableHolder]),
       ]),
       App.el('section', { class: 'stack-s' }, [App.el('h2', { text: '설정' }), settingsHolder]),
+      App.el('section', { class: 'stack-s', 'aria-labelledby': 'adm-access-title' }, [
+        App.el('h2', { id: 'adm-access-title', text: '이수증 받은 기록' }),
+        App.el('p', { class: 'hint', text: '취합 요청으로 이수증 파일을 받아 간 기록입니다. 요청을 지워도 기록은 남습니다.' }),
+        accessHolder,
+      ]),
     ]));
+    App.api.call('admin.access.list').then(function (data) {
+      if (!App.isCurrentPage('admin')) return;
+      accessHolder.textContent = '';
+      accessHolder.appendChild(App.accessTable(data.rows, true, '아직 이수증을 받아 간 기록이 없습니다.'));
+    }).catch(function (err) {
+      if (err.code === 'AUTH') return;
+      accessHolder.textContent = '';
+      accessHolder.appendChild(App.el('div', { class: 'card empty', role: 'alert', text: err.message }));
+    });
   }).catch(function (err) {
     if (err.code === 'AUTH') return; // api가 이미 로그인 화면을 띄웠다
     loading.remove();

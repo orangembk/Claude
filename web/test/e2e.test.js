@@ -1063,3 +1063,95 @@ test('사본을 켜지 않은 요청에는 묶음 카드가 없다', async () =>
   assert.strictEqual(await bundleCard(page).count(), 0);
   await context.close();
 });
+
+// ── 받은 요청, 이수증 받아 간 기록 ──
+const inbox = (page) => page.getByRole('region', { name: '내가 내야 할 것' });
+const accessLog = (page) => page.getByRole('region', { name: '내 이수증을 받아 간 기록' });
+async function reenter(page, name) {
+  await login(page, name, NEW_PW);
+  await heading(page, '내 할 일').waitFor();
+}
+test('받은 요청이 내 할 일에 보인다', async () => {
+  const { page, context, errors } = await open();
+  await surveyWithCert(page, { notice: '12월 안에 이수해 주세요.' });
+  await logout(page);
+  await enter(page, '이준호', '5550');
+  const item = inbox(page).locator('.inbox-item');
+  await item.getByText('아동학대 예방교육 이수 확인').waitFor();
+  await item.getByText(/박서연 · 기한 \d+월 \d+일/).waitFor();
+  await item.getByText('12월 안에 이수해 주세요.').waitFor();
+  assert.strictEqual(await item.getByRole('link', { name: '이수증 올리기' }).getAttribute('href'), '#certs');
+  assert.strictEqual(await item.getByText('기한 지남').count(), 0);
+  await logout(page);
+  await reenter(page, '김하늘');
+  await inbox(page).getByText(/이수 확인됨 \(\d{4}-\d{2}-\d{2}\)/).waitFor();
+  assert.strictEqual(await inbox(page).getByRole('link', { name: '이수증 올리기' }).count(), 0);
+  await logout(page);
+  await enter(page, '한지우', '2718');
+  await inbox(page).getByText('아직 받은 요청이 없습니다.').waitFor();
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('이수증을 올려 확인하면 받은 요청이 이수 확인됨으로 바뀐다', async () => {
+  const { page, context } = await open();
+  await enter(page, '박서연', '4821');
+  await makeSurvey(page, { title: '학교폭력 예방교육 이수 확인', course: '학교폭력' });
+  await logout(page);
+  await enter(page, '이준호', '5550');
+  await inbox(page).getByRole('link', { name: '이수증 올리기' }).click();
+  await heading(page, '내 이수증').waitFor();
+  await uploadCert(page, pdf(thisYear(CERT.PLAIN_COURSE, 2026).replace('김하늘', '이준호')));
+  await confirmForm(page).waitFor();
+  await saveForm(page);
+  await confirmForm(page).waitFor({ state: 'detached' });
+  await goHome(page);
+  await inbox(page).getByText('이수 확인됨 (' + YEAR + '-05-10)').waitFor();
+  await context.close();
+});
+test('일반직에게 온 교원 연수 조사는 해당 없음으로 보인다', async () => {
+  const { page, context } = await open();
+  await enter(page, '박서연', '4821');
+  await makeSurvey(page, { jobType: '' });
+  await logout(page);
+  await enter(page, '오세훈', '3141');
+  await inbox(page).getByText('내 직종은 해당 없음').waitFor();
+  await context.close();
+});
+test('묶음을 받으면 주인의 첫 화면과 관리 화면에 기록이 보인다', async () => {
+  const { page, context, errors } = await open();
+  await surveyWithCert(page, { reason: '교육청 제출 공문 첨부' });
+  await bundleCard(page).getByRole('button', { name: '받을 파일 보기' }).click();
+  await Promise.all([
+    page.waitForEvent('download'),
+    bundleCard(page).getByRole('button', { name: '묶음 1 받기 (1개)' }).click(),
+  ]);
+  await logout(page);
+  await reenter(page, '김하늘');
+  const row = accessLog(page).locator('tbody tr');
+  await row.getByText('박서연').waitFor();
+  await row.getByText('교육청 제출 공문 첨부').waitFor();
+  await row.getByText('아동학대 예방교육 이수 확인').waitFor();
+  assert.strictEqual(await row.count(), 1);
+  await openAdmin(page);
+  const adminRow = page.getByRole('region', { name: '이수증 받은 기록' }).locator('tbody tr');
+  await adminRow.getByText('박서연').waitFor();
+  await adminRow.getByText('김하늘').waitFor();
+  await logout(page);
+  await enter(page, '이준호', '5550');
+  await accessLog(page).getByText('아직 없습니다.').waitFor();
+  assert.strictEqual(await accessLog(page).locator('tbody tr').count(), 0);
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('좁은 화면(390px)에서 받은 요청과 기록이 가로로 넘치지 않는다', async () => {
+  const { page, context } = await open(undefined, { width: 390, height: 844 });
+  await surveyWithCert(page, { reason: '교육청 제출 공문 첨부', notice: '12월 안에 이수해 주세요.' });
+  await bundleCard(page).getByRole('button', { name: '받을 파일 보기' }).click();
+  await Promise.all([page.waitForEvent('download'), bundleCard(page).getByRole('button', { name: '묶음 1 받기 (1개)' }).click()]);
+  await logout(page);
+  await reenter(page, '김하늘');
+  await accessLog(page).locator('tbody tr').waitFor();
+  await inbox(page).locator('.inbox-item').waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  await context.close();
+});
