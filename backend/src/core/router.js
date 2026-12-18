@@ -160,6 +160,14 @@ var ACTIONS = {
     auth: true,
     run: function (c) { return deleteRequest(c.store, c.user, c.payload.id); },
   },
+  'request.result': {
+    auth: true,
+    run: function (c) { return requestResult(c.store, c.platform, c.user, c.payload.id); },
+  },
+  'request.inbox': {
+    auth: true,
+    run: function (c) { return requestInbox(c.store, c.platform, c.user); },
+  },
 };
 
 // 화면이 꾸러미 주제를 연수 체크 목록으로 보여 줄 수 있게, 주제마다 이어지는 연수 이름(없으면 '')을 붙인다.

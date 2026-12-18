@@ -22,15 +22,19 @@ function setup() {
   core.issueAccounts(store, platform);
   const call = (action, token, payload) => plain(core.handle({ action, token, payload }, store, platform, files));
   const last4 = { 김하늘: '0123', 박서연: '4821', 이준호: '5550', 정다은: '0007', 오세훈: '3141', 한지우: '2718' };
-  const tokens = {};
+  let tokens = {};
+  const changed = {};
   const as = (name) => {
     if (!tokens[name]) {
-      const token = call('login', undefined, { name, password: last4[name] }).data.token;
-      assert.strictEqual(call('changePassword', token, { currentPassword: last4[name], newPassword: 'sae-bimil-99' }).ok, true);
+      const token = call('login', undefined, { name, password: changed[name] ? 'sae-bimil-99' : last4[name] }).data.token;
+      if (!changed[name]) assert.strictEqual(call('changePassword', token, { currentPassword: last4[name], newPassword: 'sae-bimil-99' }).ok, true);
+      changed[name] = true;
       tokens[name] = token;
     }
     return tokens[name];
   };
+  // 시각을 옮긴다. 로그인은 12시간 뒤 끝나므로 다시 로그인하게 한다.
+  const goTo = (iso) => { platform.setNow(new Date(iso)); tokens = {}; };
   const SURVEY = { kind: '연수', title: '2026 아동학대 예방교육 이수 조사', notice: '', due: '2026-12-24', cond: { jobTypes: ['교원'] }, survey: { course: '아동학대', from: '2026-01-01', to: '2026-12-31' } };
   const make = (over, who) => call('request.create', as(who || '박서연'), Object.assign({}, SURVEY, over || {}));
   // 이수증 줄을 넣고, file이 있으면 파일도 보관함에 넣어 잇는다.
@@ -44,7 +48,7 @@ function setup() {
     store.append('이수증', row);
     return row;
   };
-  return { store, platform, files, call, as, make, addCert, SURVEY };
+  return { store, platform, files, call, as, make, addCert, goTo, SURVEY };
 }
 
 module.exports = { core, plain, setup, cert, T2026 };
