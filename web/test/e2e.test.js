@@ -1386,7 +1386,6 @@ async function setCol(page, n, o) {
   if (o.type) await col(page, n).getByLabel('종류').selectOption(o.type);
   if (o.options) await col(page, n).getByLabel('선택 목록').fill(o.options);
   if (o.required) await col(page, n).getByLabel('꼭 적기').check();
-  if (o.preset) await col(page, n).getByLabel('미리 넣는 칸').check();
 }
 async function makeTableRequest(page, title) {
   await openNew(page);
@@ -1444,28 +1443,27 @@ test('표 입력 취합을 만들고 대상자가 적어 제출하면 결과에 
   assert.deepStrictEqual(errors, []);
   await context.close();
 });
-test('미리 넣은 줄은 학년으로 담임에게 맡기고, 담임은 자기 줄만 채운다', async () => {
+test('학생 취합은 학년·반만 고르면 학생 줄이 들어가고, 담임은 자기 반만 채운다', async () => {
   const { page, context, errors } = await open();
   await enter(page, '김하늘', '0123');
   await openNew(page);
   await page.getByLabel('표 입력 취합').check();
   await page.getByLabel('제목').fill('현장체험학습 참가 조사');
-  await page.getByLabel('미리 넣은 줄 채우기').check();
+  await page.getByLabel('학생 취합').check();
   assert.strictEqual(await group(page, '직종').isVisible(), false);
-  await setCol(page, 1, { name: '학년', preset: true });
-  await setCol(page, 2, { name: '이름', preset: true });
-  await setCol(page, 3, { name: '비고' });
-  await page.getByLabel('미리 넣을 줄').fill('3\t가상학생1\n3학년\t가상학생2\n1\t가상학생3\n5\t가상학생4');
-  assert.strictEqual(await page.getByLabel('1번째 줄 담당').inputValue(), '김하늘');
-  assert.strictEqual(await page.getByLabel('2번째 줄 담당').inputValue(), '김하늘');
-  assert.strictEqual(await page.getByLabel('3번째 줄 담당').inputValue(), '정다은');
-  assert.strictEqual(await page.getByLabel('4번째 줄 담당').inputValue(), '');
+  const classes = group(page, '대상 학년·반');
+  await classes.getByText('2명 · 담임 김하늘').waitFor();
+  assert.strictEqual(await classes.getByLabel(/^5학년/).isDisabled(), true);
+  await setCol(page, 1, { name: '비고' });
   await page.getByRole('button', { name: '요청 만들기' }).click();
-  await page.getByRole('alert').filter({ hasText: '4번째 줄의 담당자를 골라 주세요.' }).waitFor();
-  await page.getByLabel('4번째 줄 담당').selectOption('정다은');
+  await page.getByRole('alert').filter({ hasText: '대상 학년·반을 하나 이상 골라 주세요.' }).waitFor();
+  await classes.getByLabel(/^3학년/).check();
+  await classes.getByLabel(/^1학년/).check();
   await page.getByRole('button', { name: '요청 만들기' }).click();
   await heading(page, '현장체험학습 참가 조사').waitFor();
   await summary(page, '제출한 사람 0명 / 대상 2명').waitFor();
+  await page.getByText('학생 취합', { exact: true }).waitFor();
+  await page.getByRole('table', { name: '모인 표' }).getByText('가상학생3').waitFor();
   assert.strictEqual(await page.getByRole('button', { name: '대상 고치기' }).count(), 0);
 
   await goHome(page);

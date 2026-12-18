@@ -197,3 +197,4 @@ button, input, select { font-family: inherit; font-size: inherit; }
 .cell-num { min-width: 90px; text-align: right; }
 .row-other td { color: var(--sub); }
 .need { color: var(--warn); }
+.check-grid.wide { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }

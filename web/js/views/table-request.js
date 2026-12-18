@@ -1,25 +1,37 @@
 // 표 입력 취합: 새 요청의 칸 정하기, 대상자의 입력 화면, 요청 결과의 모인 표. 누가 무엇을 보고 고칠 수 있는지는 서버가 정한다.
 
-// 새 취합 요청의 '표' 부분. staff는 지금 쓸 수 있는 사람 목록. onMode(미리인지)로 입력 방식이 바뀐 것을 알린다.
-// 돌려주는 것: {node, isPreset(), read() -> {error} 또는 {table}}
-App.tableSetupForm = function (staff, onMode) {
+// 새 취합 요청의 '표' 부분. classes는 학생 명렬의 학년·반 목록. onMode()로 입력 방식이 바뀐 것을 알린다.
+// 돌려주는 것: {node, isStudent(), read() -> {error} 또는 {table}}
+App.tableSetupForm = function (classes, onMode) {
   var seq = 0;
   var cols = [];
   var colsHolder = App.el('div', { class: 'stack-s' });
-  var rowsHolder = App.el('div', { class: 'stack-s' });
-  var owners = []; // 줄마다 사람이 직접 고른 담당. 없으면 학년으로 맡긴다.
 
   var modeOne = App.el('input', { type: 'radio', class: 'check', name: 'tq-mode', id: 'tq-mode-one', checked: true });
-  var modePre = App.el('input', { type: 'radio', class: 'check', name: 'tq-mode', id: 'tq-mode-pre' });
+  var modeStudent = App.el('input', { type: 'radio', class: 'check', name: 'tq-mode', id: 'tq-mode-student' });
   var share = App.el('input', { type: 'checkbox', class: 'check', id: 'tq-share' });
-  var paste = App.el('textarea', { id: 'tq-rows', class: 'input textarea', rows: 5, placeholder: '엑셀에서 줄을 복사해 붙여 넣으세요.' });
-  var preBox = App.el('div', { class: 'stack-s', hidden: true }, [
-    App.el('div', { class: 'field' }, [App.el('label', { for: 'tq-rows', text: '미리 넣을 줄' }), paste]),
-    App.el('p', { class: 'hint', text: '한 줄에 한 건씩, "미리 넣는 칸"의 순서대로 넣습니다. "학년"이라는 미리 넣는 칸이 있으면 그 학년 담임에게 자동으로 맡깁니다.' }),
-    rowsHolder,
-  ]);
 
-  function isPreset() { return modePre.checked; }
+  function isStudent() { return modeStudent.checked; }
+  function classLabel(c) { return c.grade + '학년' + (c.klass ? ' ' + c.klass + '반' : ''); }
+
+  // ── 학생 취합: 대상 학년·반 ──
+  var classBoxes = classes.map(function (c, i) {
+    var id = 'tq-class-' + i;
+    var box = App.el('input', { type: 'checkbox', class: 'check', id: id, disabled: !c.owner });
+    return { item: c, box: box, wrap: App.el('label', { class: 'check-row', for: id }, [
+      box,
+      App.el('span', {}, [classLabel(c), App.el('span', { class: 'cell-sub', text: ' ' + c.count + '명 · ' + (c.owner ? '담임 ' + c.owner : '담임 없음') })]),
+    ]) };
+  });
+  var studentBox = App.el('div', { class: 'stack-s', hidden: true }, classes.length ? [
+    App.el('fieldset', { class: 'group' }, [
+      App.el('legend', { text: '대상 학년·반' }),
+      App.el('div', { class: 'check-grid wide' }, classBoxes.map(function (b) { return b.wrap; })),
+    ]),
+    App.el('p', { class: 'hint', text: '고른 학년·반의 학생이 한 줄씩 들어가고(학년, 반, 번호, 이름), 담임이 자기 반 학생의 칸을 채웁니다. 담임이 없는 학년·반은 고를 수 없습니다.' }),
+  ] : [
+    App.el('p', { class: 'sub', text: '학생 명렬이 아직 없습니다. 관리자가 취합함 자료 시트의 "학생" 탭에 학년, 반, 번호, 이름을 적으면 여기에 학년·반이 나옵니다.' }),
+  ]);
 
   function addCol() {
     var n = ++seq;
@@ -30,11 +42,8 @@ App.tableSetupForm = function (staff, onMode) {
       ]),
       options: App.el('input', { id: 'tq-opt-' + n, class: 'input', type: 'text', maxlength: 400, autocomplete: 'off', placeholder: '예: 참가, 불참' }),
       required: App.el('input', { type: 'checkbox', class: 'check', id: 'tq-req-' + n }),
-      preset: App.el('input', { type: 'checkbox', class: 'check', id: 'tq-pre-' + n }),
     };
     c.optionsWrap = App.el('div', { class: 'field', hidden: true }, [App.el('label', { for: 'tq-opt-' + n, text: '선택 목록' }), c.options, App.el('p', { class: 'hint', text: '쉼표로 나눠 적습니다.' })]);
-    c.requiredWrap = App.el('label', { class: 'check-row', for: 'tq-req-' + n }, [c.required, App.el('span', { text: '꼭 적기' })]);
-    c.presetWrap = App.el('label', { class: 'check-row', for: 'tq-pre-' + n }, [c.preset, App.el('span', { text: '미리 넣는 칸' })]);
     c.legend = App.el('legend', {});
     c.node = App.el('fieldset', { class: 'group col-box' }, [
       c.legend,
@@ -44,25 +53,15 @@ App.tableSetupForm = function (staff, onMode) {
       ]),
       c.optionsWrap,
       App.el('div', { class: 'row' }, [
-        c.requiredWrap, c.presetWrap,
+        App.el('label', { class: 'check-row', for: 'tq-req-' + n }, [c.required, App.el('span', { text: '꼭 적기' })]),
         App.el('button', { class: 'btn btn-small', type: 'button', text: '칸 빼기', onclick: function () {
           if (cols.length <= 1) return;
           cols.splice(cols.indexOf(c), 1);
           drawCols();
-          drawRows();
         } }),
       ]),
     ]);
-    function sync() {
-      var pre = isPreset() && c.preset.checked;
-      c.optionsWrap.hidden = c.type.value !== '선택' || pre;
-      c.requiredWrap.hidden = pre;
-      c.type.disabled = pre;
-    }
-    c.sync = sync;
-    c.type.addEventListener('change', sync);
-    c.preset.addEventListener('change', function () { sync(); drawRows(); });
-    c.name.addEventListener('input', drawRows);
+    c.type.addEventListener('change', function () { c.optionsWrap.hidden = c.type.value !== '선택'; });
     cols.push(c);
     drawCols();
   }
@@ -70,98 +69,55 @@ App.tableSetupForm = function (staff, onMode) {
     colsHolder.textContent = '';
     cols.forEach(function (c, i) {
       c.legend.textContent = (i + 1) + '번째 칸';
-      c.presetWrap.hidden = !isPreset();
-      c.sync();
       colsHolder.appendChild(c.node);
     });
-    addButton.disabled = cols.length >= 15;
+    addButton.disabled = cols.length >= 11;
   }
   var addButton = App.el('button', { class: 'btn', type: 'button', text: '칸 더하기', onclick: addCol });
-
-  // 붙여 넣은 글자를 줄과 칸으로 나눈다.
-  function pastedLines() {
-    return paste.value.replace(/\r/g, '').split('\n').filter(function (line) { return line.trim() !== ''; }).map(function (line) {
-      return line.split('\t').map(function (v) { return v.trim(); });
-    });
-  }
-  function presetCols() { return cols.filter(function (c) { return c.preset.checked; }); }
-  // 학년 칸의 값으로 그 학년 담임을 찾는다. 한 사람일 때만 맡긴다.
-  function homeroomOf(values) {
-    var at = -1;
-    presetCols().forEach(function (c, i) { if (at === -1 && c.name.value.trim() === '학년') at = i; });
-    var grade = at === -1 ? '' : String(parseInt(values[at], 10) || '');
-    if (grade === '') return '';
-    var found = staff.filter(function (p) { return String(p.grade) === grade && p.role === '담임'; });
-    return found.length === 1 ? found[0].id : '';
-  }
-  var rowSelects = [];
-  function drawRows() {
-    rowsHolder.textContent = '';
-    rowSelects = [];
-    if (!isPreset()) return;
-    var lines = pastedLines();
-    if (lines.length === 0) return;
-    var shown = lines.slice(0, 500);
-    rowsHolder.appendChild(App.el('p', { class: 'summary', role: 'status', text: '넣을 줄 ' + lines.length + '줄' + (lines.length > 500 ? ' (500줄까지만 넣을 수 있습니다)' : '') }));
-    rowsHolder.appendChild(App.el('ul', { class: 'owner-list', role: 'list', 'aria-label': '줄마다 담당자' }, shown.map(function (values, i) {
-      var id = 'tq-owner-' + i;
-      var chosen = owners[i] !== undefined ? owners[i] : homeroomOf(values);
-      var select = App.el('select', { id: id, class: 'input select', 'aria-label': (i + 1) + '번째 줄 담당' }, [App.el('option', { value: '', text: '담당 고르기' })].concat(staff.map(function (p) {
-        return App.el('option', { value: p.id, text: p.id + (p.grade ? ' (' + p.grade + '학년)' : ''), selected: p.id === chosen });
-      })));
-      select.addEventListener('change', function () { owners[i] = select.value; });
-      rowSelects.push(select);
-      return App.el('li', { class: 'owner-row' }, [App.el('span', { class: 'owner-text', text: (i + 1) + '. ' + values.join(' · ') }), select]);
-    })));
-  }
-  paste.addEventListener('input', function () { owners = []; drawRows(); });
+  var colsHint = App.el('p', { class: 'hint' });
 
   function modeChanged() {
-    preBox.hidden = !isPreset();
-    drawCols();
-    drawRows();
-    onMode(isPreset());
+    studentBox.hidden = !isStudent();
+    colsHint.textContent = (isStudent() ? '학년, 반, 번호, 이름 칸은 저절로 들어갑니다. 여기에는 담임이 채울 칸만 만듭니다. ' : '') + '칸은 11개까지 만들 수 있고, 요청을 만든 뒤에는 고칠 수 없습니다.';
+    onMode();
   }
   modeOne.addEventListener('change', modeChanged);
-  modePre.addEventListener('change', modeChanged);
+  modeStudent.addEventListener('change', modeChanged);
   addCol();
 
   var node = App.el('div', { class: 'stack-s' }, [
     App.el('fieldset', { class: 'group' }, [
       App.el('legend', { text: '입력 방식' }),
       App.el('label', { class: 'check-row', for: 'tq-mode-one' }, [modeOne, App.el('span', { text: '한 사람이 한 줄' })]),
-      App.el('label', { class: 'check-row', for: 'tq-mode-pre' }, [modePre, App.el('span', { text: '미리 넣은 줄 채우기' })]),
+      App.el('label', { class: 'check-row', for: 'tq-mode-student' }, [modeStudent, App.el('span', { text: '학생 취합' })]),
     ]),
-    App.el('p', { class: 'hint', text: '"미리 넣은 줄 채우기"는 요청하는 사람이 줄(예: 학생 명단)을 미리 넣고, 줄마다 맡은 사람이 빈칸을 채우는 방식입니다.' }),
+    App.el('p', { class: 'hint', text: '"한 사람이 한 줄"은 대상자마다 한 줄씩 적고, "학생 취합"은 학생마다 한 줄씩 담임이 적습니다.' }),
+    studentBox,
     colsHolder,
     App.el('div', { class: 'row' }, [addButton]),
-    App.el('p', { class: 'hint', text: '칸은 15개까지 만들 수 있고, 요청을 만든 뒤에는 고칠 수 없습니다.' }),
-    preBox,
+    colsHint,
     App.el('label', { class: 'check-row', for: 'tq-share' }, [share, App.el('span', { text: '서로 보기' })]),
     App.el('p', { class: 'hint', text: '켜면 대상자끼리 서로 적은 내용을 봅니다. 끄면 자기 줄만 봅니다.' }),
   ]);
-
-  return {
+  var form = {
     node: node,
-    isPreset: isPreset,
+    isStudent: isStudent,
     read: function () {
-      var pre = isPreset();
-      var table = { mode: pre ? '미리' : '한줄', share: share.checked, cols: cols.map(function (c) {
-        var preset = pre && c.preset.checked;
+      var table = { mode: isStudent() ? '학생' : '한줄', share: share.checked, cols: cols.map(function (c) {
         return {
-          name: c.name.value, type: preset ? '글자' : c.type.value, preset: preset, required: !preset && c.required.checked,
-          options: c.type.value === '선택' && !preset ? c.options.value.split(',').map(function (v) { return v.trim(); }).filter(Boolean) : [],
+          name: c.name.value, type: c.type.value, required: c.required.checked,
+          options: c.type.value === '선택' ? c.options.value.split(',').map(function (v) { return v.trim(); }).filter(Boolean) : [],
         };
       }) };
-      if (!pre) return { table: table };
-      var lines = pastedLines();
-      for (var i = 0; i < Math.min(lines.length, rowSelects.length); i++) {
-        if (!rowSelects[i].value) return { error: (i + 1) + '번째 줄의 담당자를 골라 주세요.', focus: rowSelects[i] };
-      }
-      table.rows = lines.map(function (values, i) { return { owner: rowSelects[i] ? rowSelects[i].value : '', values: values }; });
+      if (!isStudent()) return { table: table };
+      table.classes = classBoxes.filter(function (b) { return b.box.checked; }).map(function (b) { return { grade: b.item.grade, klass: b.item.klass }; });
+      if (table.classes.length === 0) return { error: classes.length ? '대상 학년·반을 하나 이상 골라 주세요.' : '학생 명렬이 없어 학생 취합을 만들 수 없습니다.' };
       return { table: table };
     },
   };
+  // 처음 문구를 채운다(onMode는 아직 부르지 않는다).
+  colsHint.textContent = '칸은 11개까지 만들 수 있고, 요청을 만든 뒤에는 고칠 수 없습니다.';
+  return form;
 };
 
 App.tableStatePill = function (state) {
@@ -362,13 +318,13 @@ App.tableResultParts = function (data, onError) {
   return {
     facts: [
       ['기한', request.due],
-      ['입력 방식', request.table.mode === '미리' ? '미리 넣은 줄 채우기' : '한 사람이 한 줄'],
+      ['입력 방식', request.table.mode === '학생' ? '학생 취합' : request.table.mode === '미리' ? '미리 넣은 줄 채우기' : '한 사람이 한 줄'],
       ['서로 보기', request.table.share ? '켬' : '끔'],
       ['만든 사람', request.maker],
       ['대상', request.targetCount + '명'],
     ],
     mainButton: excel,
-    canEditTargets: request.table.mode !== '미리',
+    canEditTargets: request.table.mode === '한줄',
     summary: '제출한 사람 ' + data.summary.done + '명 / 대상 ' + data.summary.total + '명',
     table: people,
     after: [gathered],

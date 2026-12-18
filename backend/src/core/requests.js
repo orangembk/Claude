@@ -82,7 +82,9 @@ function targetCounts_(store) {
 }
 
 function requestOptions(store, platform) {
-  var options = targetOptions(listStaff(store, platform.now()));
+  var staff = listStaff(store, platform.now());
+  var options = targetOptions(staff);
+  options.classes = studentClasses_(store, staff);
   var yearStart = getSettings(store).yearStart;
   var period = periodOf(yearStart, currentYear(yearStart, platform.now()));
   options.courses = listCourses(store).map(function (c) { return c.name; });
@@ -134,7 +136,7 @@ function createRequest(store, platform, user, payload, files) {
   var reason = copies ? text_(payload.reason, 201) : '';
   if (copies && (reason.length < 5 || reason.length > 200)) return fail('INVALID', '이수증 사본을 받으려면 사유를 5자 이상 200자 이하로 적어 주세요.');
   var staff = listStaff(store, platform.now());
-  var table = kind === '표' ? cleanTable_(payload.table, staff) : null;
+  var table = kind === '표' ? cleanTable_(payload.table, staff, store) : null;
   if (table && table.error) return fail('INVALID', table.error);
   // 미리 넣은 줄을 채우는 표는 줄의 담당자가 곧 대상이다.
   var cond = table && table.rows ? cleanCond({ jobTypes: ['\u0000'], add: tableOwners_(table.rows) }) : cleanCond(payload.cond);
@@ -181,7 +183,9 @@ function setRequestTargets(store, platform, user, payload, files) {
   var row = findRequest_(store, user, payload.id);
   if (!row) return fail('NOT_FOUND', REQUEST_NOT_FOUND_);
   if (row['상태'] === '마감') return fail('INVALID', '마감한 요청은 고칠 수 없습니다.');
-  if (row['종류'] === '표' && tableSetupOf_(row).mode === '미리') return fail('INVALID', '미리 넣은 줄을 채우는 요청은 대상을 고칠 수 없습니다. 삭제하고 다시 만들어 주세요.');
+  var tableMode = row['종류'] === '표' ? tableSetupOf_(row).mode : '';
+  if (tableMode === '학생') return fail('INVALID', '학생 취합 요청은 대상을 고칠 수 없습니다. 삭제하고 다시 만들어 주세요.');
+  if (tableMode === '미리') return fail('INVALID', '미리 넣은 줄을 채우는 요청은 대상을 고칠 수 없습니다. 삭제하고 다시 만들어 주세요.');
   // 지금 쓸 수 있는 사람만, 명단 순서로.
   var ids = resolveTargets(listStaff(store, platform.now()), cleanCond({ jobTypes: ['\u0000'], add: payload.ids }));
   if (ids.length === 0) return fail('INVALID', NO_TARGETS_);

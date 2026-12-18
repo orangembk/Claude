@@ -36,11 +36,94 @@ function cleanCols_(raw, preMode) {
   return { value: cols };
 }
 
+// ── 학생 취합: 자료 시트 '학생' 탭(학년, 반, 번호, 이름)의 명렬을 줄로 넣는다 ──
+var TAB_STUDENTS = '학생';
+
+function numberOrder_(a, b) {
+  return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0) || (a < b ? -1 : a > b ? 1 : 0);
+}
+
+function studentRoster_(store) {
+  var rows;
+  try { rows = store.readAll(TAB_STUDENTS); } catch (e) { rows = []; } // 탭을 아직 만들지 않은 학교
+  var out = [];
+  rows.forEach(function (r) {
+    var grade = text_(r['학년'], 10).replace(/\s*학년$/, '');
+    if (grade === '') return;
+    out.push({ grade: grade, klass: text_(r['반'], 10).replace(/\s*반$/, ''), no: text_(r['번호'], 10), name: text_(r['이름'], 50) });
+  });
+  out.sort(function (a, b) { return numberOrder_(a.grade, b.grade) || numberOrder_(a.klass, b.klass) || numberOrder_(a.no, b.no); });
+  return out;
+}
+
+// 그 학년(과 반)의 담임이 한 사람일 때만 그 사람. 아니면 ''.
+function homeroomOf_(staff, grade, klass) {
+  var found = staff.filter(function (p) {
+    return isActiveStaff_(p) && p.role === '담임' && String(p.grade) === grade && (String(p.klass || '') === '' || klass === '' || String(p.klass) === klass);
+  });
+  return found.length === 1 ? found[0].id : '';
+}
+
+function classLabel_(grade, klass) {
+  return grade + '학년' + (klass !== '' ? ' ' + klass + '반' : '');
+}
+
+// 새 요청 화면에 줄 학년·반 목록. 학생 이름은 싣지 않는다.
+function studentClasses_(store, staff) {
+  var out = [];
+  var at = {};
+  studentRoster_(store).forEach(function (p) {
+    var key = p.grade + '\u0000' + p.klass;
+    if (at[key] === undefined) { at[key] = out.length; out.push({ grade: p.grade, klass: p.klass, count: 0, owner: homeroomOf_(staff, p.grade, p.klass) }); }
+    out[at[key]].count++;
+  });
+  return out;
+}
+
+// 고른 학년·반의 학생으로 칸과 줄을 만든다. {error} 또는 {cols(다듬기 전), rows}.
+function studentRows_(store, staff, s) {
+  var userCols = Array.isArray(s.cols) ? s.cols : [];
+  if (userCols.length === 0) return { error: '칸을 하나 이상 만들어 주세요.' };
+  var chosen = Array.isArray(s.classes) ? s.classes : [];
+  if (chosen.length === 0) return { error: '대상 학년·반을 하나 이상 골라 주세요.' };
+  var roster = studentRoster_(store);
+  var ownerOf = {};
+  for (var i = 0; i < chosen.length; i++) {
+    var c = chosen[i] !== null && typeof chosen[i] === 'object' ? chosen[i] : {};
+    var grade = text_(c.grade, 10);
+    var klass = text_(c.klass, 10);
+    var label = classLabel_(grade, klass);
+    if (!roster.some(function (p) { return p.grade === grade && p.klass === klass; })) return { error: label + ' 학생이 학생 명렬에 없습니다. 화면을 새로 고쳐 주세요.' };
+    var owner = homeroomOf_(staff, grade, klass);
+    if (owner === '') return { error: label + ' 담임을 교직원 명단에서 찾지 못했습니다. 명단의 학년과 교원 구분(담임)을 확인해 주세요.' };
+    ownerOf[grade + '\u0000' + klass] = owner;
+  }
+  var picked = roster.filter(function (p) { return ownerOf[p.grade + '\u0000' + p.klass] !== undefined; });
+  var hasKlass = picked.some(function (p) { return p.klass !== ''; });
+  var hasName = picked.some(function (p) { return p.name !== ''; });
+  var preset = ['학년'].concat(hasKlass ? ['반'] : [], ['번호'], hasName ? ['이름'] : []);
+  return {
+    cols: preset.map(function (name) { return { name: name, type: '글자', preset: true }; }).concat(userCols.map(function (col) {
+      var o = col !== null && typeof col === 'object' ? col : {};
+      return { name: o.name, type: o.type, options: o.options, required: o.required, preset: false };
+    })),
+    rows: picked.map(function (p) {
+      return { owner: ownerOf[p.grade + '\u0000' + p.klass], values: [p.grade].concat(hasKlass ? [p.klass] : [], [p.no], hasName ? [p.name] : []) };
+    }),
+  };
+}
+
 // 요청을 만들 때 표 설정을 검사한다. {error} 또는 {value: {cols, mode, share}, rows: [[담당, 미리 넣은 값...]]}.
-function cleanTable_(raw, staff) {
+// 입력 방식: 한줄(대상자마다 한 줄), 학생(학생 명렬), 미리(줄을 직접 넣음. 화면에서는 쓰지 않는다).
+function cleanTable_(raw, staff, store) {
   var s = raw !== null && typeof raw === 'object' ? raw : {};
-  if (s.mode !== '한줄' && s.mode !== '미리') return { error: '입력 방식을 다시 골라 주세요.' };
-  var cols = cleanCols_(s.cols, s.mode === '미리');
+  if (s.mode !== '한줄' && s.mode !== '미리' && s.mode !== '학생') return { error: '입력 방식을 다시 골라 주세요.' };
+  if (s.mode === '학생') {
+    var built = studentRows_(store, staff, s);
+    if (built.error) return built;
+    s = { mode: '학생', share: s.share, cols: built.cols, rows: built.rows };
+  }
+  var cols = cleanCols_(s.cols, s.mode !== '한줄');
   if (cols.error) return cols;
   var value = { cols: cols.value, mode: s.mode, share: s.share === true };
   if (s.mode === '한줄') return { value: value, rows: null };
@@ -87,7 +170,7 @@ function tableSetupOf_(row) {
   var cols = (Array.isArray(s.cols) ? s.cols : []).map(function (c) {
     return { name: String(c.name || ''), type: TABLE_TYPES_.indexOf(c.type) === -1 ? '글자' : c.type, options: Array.isArray(c.options) ? c.options.map(String) : [], required: c.required === true, preset: c.preset === true };
   });
-  return { cols: cols, mode: s.mode === '미리' ? '미리' : '한줄', share: s.share === true, sheet: String(s.sheet || '') };
+  return { cols: cols, mode: s.mode === '미리' || s.mode === '학생' ? s.mode : '한줄', share: s.share === true, sheet: String(s.sheet || '') };
 }
 
 function publicTableSetup_(setup) {

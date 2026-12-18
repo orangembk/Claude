@@ -175,3 +175,54 @@ test('표 시트가 드라이브에서 지워졌으면 알기 쉬운 말로 알�
   assert.strictEqual(t.get('김하늘').error.message, '표를 찾을 수 없습니다. 드라이브에서 지워졌을 수 있습니다.');
   assert.strictEqual(t.result().error.message, '표를 찾을 수 없습니다. 드라이브에서 지워졌을 수 있습니다.');
 });
+
+// ── 학생 취합: 자료 시트의 학생 명렬에서 고른 학년·반의 학생을 줄로 넣는다 ──
+const pupil = (g, c, n, name) => ({ 학년: g, 반: c, 번호: n, 이름: name });
+const ROSTER = [pupil('3', '', '2', '가상학생2'), pupil('3', '', '1', '가상학생1'), pupil('1', '', '1', '가상학생3'), pupil('5', '', '1', '가상학생4')];
+const STU = { kind: '표', title: '현장체험학습 참가 조사', notice: '', due: '2026-12-24', cond: {}, table: { mode: '학생', share: false, classes: [{ grade: '3', klass: '' }, { grade: '1', klass: '' }], cols: [{ name: '참가', type: '선택', options: ['참가', '불참'], required: true }] } };
+function withRoster(roster) {
+  const t = setup();
+  t.store.tabs.학생 = roster || ROSTER.map((r) => Object.assign({}, r));
+  t.make = (table) => t.call('request.create', t.as('박서연'), Object.assign({}, STU, table ? { table: Object.assign({}, STU.table, table) } : {}));
+  return t;
+}
+test('request.options: 학생 명렬의 학년·반과 학생 수, 담임을 알려 준다(이름은 주지 않는다)', () => {
+  const t = withRoster();
+  const o = t.call('request.options', t.as('박서연')).data;
+  assert.deepStrictEqual(o.classes, [{ grade: '1', klass: '', count: 1, owner: '정다은' }, { grade: '3', klass: '', count: 2, owner: '김하늘' }, { grade: '5', klass: '', count: 1, owner: '' }]);
+  assert.strictEqual(JSON.stringify(o).includes('가상학생'), false);
+});
+test('request.options: 학생 탭이 없어도 다른 값은 그대로 준다', () => {
+  const t = setup();
+  assert.deepStrictEqual(t.call('request.options', t.as('박서연')).data.classes, []);
+});
+test('request.create: 학생 취합은 고른 학년의 학생을 번호 순서로 넣고 담임에게 맡긴다', () => {
+  const t = withRoster();
+  const made = t.make();
+  assert.strictEqual(made.ok, true, JSON.stringify(made));
+  assert.strictEqual(made.data.request.table.mode, '학생');
+  assert.deepStrictEqual(made.data.request.table.cols.map((c) => [c.name, c.preset]), [['학년', true], ['번호', true], ['이름', true], ['참가', false]]);
+  assert.deepStrictEqual(t.call('request.get', t.as('박서연'), { id: made.data.request.id }).data.targets, ['김하늘', '정다은']);
+  assert.deepStrictEqual(tableOf(t).rows.slice(1), [
+    ['정다은', '', '', '1', '1', '가상학생3', ''], ['김하늘', '', '', '3', '1', '가상학생1', ''], ['김하늘', '', '', '3', '2', '가상학생2', ''],
+  ]);
+  assert.strictEqual(t.call('request.setTargets', t.as('박서연'), { id: made.data.request.id, ids: ['김하늘'] }).error.message, '학생 취합 요청은 대상을 고칠 수 없습니다. 삭제하고 다시 만들어 주세요.');
+});
+test('request.create: 반이 적힌 명렬은 반 칸을 넣고 그 반 담임에게 맡긴다', () => {
+  const t = withRoster([pupil('3', '2', '1', '가상학생1'), pupil('3', '1', '1', '가상학생2')]);
+  t.store.tabs.교직원.filter((r) => r.아이디 === '김하늘')[0].반 = '2';
+  t.store.tabs.교직원.filter((r) => r.아이디 === '이준호').forEach((r) => { r.학년 = '3'; r.반 = '1'; r.교원구분 = '담임'; });
+  const made = t.make({ classes: [{ grade: '3', klass: '1' }, { grade: '3', klass: '2' }] });
+  assert.strictEqual(made.ok, true, JSON.stringify(made));
+  assert.deepStrictEqual(tableOf(t).rows.slice(1).map((r) => r.slice(0, 1).concat(r.slice(3))), [['이준호', '3', '1', '1', '가상학생2', ''], ['김하늘', '3', '2', '1', '가상학생1', '']]);
+});
+test('request.create: 학생 취합의 잘못된 값', () => {
+  const t = withRoster();
+  const msg = (table) => t.make(table).error.message;
+  assert.strictEqual(msg({ classes: [] }), '대상 학년·반을 하나 이상 골라 주세요.');
+  assert.strictEqual(msg({ classes: [{ grade: '6', klass: '' }] }), '6학년 학생이 학생 명렬에 없습니다. 화면을 새로 고쳐 주세요.');
+  assert.strictEqual(msg({ classes: [{ grade: '5', klass: '' }] }), '5학년 담임을 교직원 명단에서 찾지 못했습니다. 명단의 학년과 교원 구분(담임)을 확인해 주세요.');
+  assert.strictEqual(msg({ cols: [{ name: '이름', type: '글자' }] }), '같은 이름의 칸이 있습니다: 이름');
+  assert.strictEqual(msg({ cols: [] }), '칸을 하나 이상 만들어 주세요.');
+  assert.strictEqual(t.store.tabs.요청.length, 0);
+});

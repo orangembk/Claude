@@ -147,9 +147,9 @@ App.showRequestNew = function () {
     ]);
 
     // ── 표(표 입력 취합) ──
-    var tableForm = App.tableSetupForm(options.staff, function () { showKind(); });
+    var tableForm = App.tableSetupForm(options.classes || [], function () { showKind(); });
     var tableSection = section('표', [tableForm.node]);
-    var presetNote = App.el('section', { class: 'card pad', hidden: true }, [App.el('p', { class: 'sub', text: '대상은 따로 고르지 않습니다. 아래에서 줄마다 정한 담당자가 대상이 됩니다.' })]);
+    var presetNote = App.el('section', { class: 'card pad', hidden: true }, [App.el('p', { class: 'sub', text: '대상은 따로 고르지 않습니다. 아래에서 고른 학년·반의 담임이 대상이 됩니다.' })]);
 
     var targetSection = section('대상', [
         App.el('p', { class: 'hint', text: '아무것도 고르지 않은 구분은 전체로 봅니다.' }),
@@ -184,7 +184,7 @@ App.showRequestNew = function () {
       copiesSection.hidden = file || table;
       fileSection.hidden = !file;
       tableSection.hidden = !table;
-      var preset = table && tableForm.isPreset();
+      var preset = table && tableForm.isStudent();
       targetSection.hidden = preset;
       presetNote.hidden = !preset;
     }

@@ -62,7 +62,7 @@ test('필수 머리글이 없으면 탭과 칸 이름을 알려 준다', () => {
 test('ensureTabs: 빈 스프레드시트에 탭과 기본 줄을 만든다', () => {
   const ss = makeFakeSpreadsheet({});
   core.ensureTabs(ss);
-  assert.deepStrictEqual(Object.keys(ss.sheets).sort(), ['교직원', '설정', '세션', '직종', '필수연수', '이수증', '요청', '요청대상', '제출파일', '열람기록'].sort());
+  assert.deepStrictEqual(Object.keys(ss.sheets).sort(), ['교직원', '설정', '세션', '직종', '필수연수', '이수증', '요청', '요청대상', '제출파일', '학생', '열람기록'].sort());
   assert.strictEqual(ss.sheets.필수연수.data.length, 17);
   assert.deepStrictEqual(plain(ss.sheets.필수연수.data[0]), ['이름', '대상직종', '주기', '필요시간', '찾는낱말', '꾸러미']);
   assert.deepStrictEqual(plain(ss.sheets.필수연수.data[1]), ['긴급복지', '교원', '1', '', '긴급복지', 'TRUE']);
