@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>관리 · 명단과 설정</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;font-family:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#18211C;background:#F4F6F3}
+a{color:#0E6655}a:hover{color:#0A4A3E}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit}
+:focus-visible{outline:3px solid #F2B84B;outline-offset:2px}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+.t th,.t td{padding:11px 12px;text-align:left;border-bottom:1px solid #DDE3DD;vertical-align:middle}
+.t thead th{background:#EDF1EC;color:#55615A;font-weight:600;font-size:13px}
+.t tbody th{font-weight:600}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+</style>
+</helmet>
+<div style="display:flex; flex-wrap:wrap; min-height:100vh; background:#F4F6F3">
+<nav aria-label="주 메뉴" style="flex: 1 1 232px; box-sizing: border-box; background:#17302A; padding:24px 16px; display:flex; flex-direction:column; gap:24px">
+<div style="display:flex; flex-direction:column; gap:2px; padding:0 14px">
+<div style="font-size:13px; color:#A9C2B8">○○초등학교</div>
+<div style="font-size:20px; font-weight:700; color:#FFFFFF">취합함</div>
+</div>
+<div style="display:flex; flex-direction:column; gap:4px">
+<a href="Main.dc.html" style="display:block; padding:11px 14px; border-radius:8px; text-decoration:none; font-size:15px; color:#C9DBD3">내 할 일</a>
+<a href="#" style="display:block; padding:11px 14px; border-radius:8px; text-decoration:none; font-size:15px; color:#C9DBD3">내 이수증</a>
+<a href="#" style="display:block; padding:11px 14px; border-radius:8px; text-decoration:none; font-size:15px; color:#C9DBD3">법정꾸러미 현황</a>
+<a href="TrainingResult.dc.html" style="display:block; padding:11px 14px; border-radius:8px; text-decoration:none; font-size:15px; color:#C9DBD3">내가 만든 요청</a>
+<a href="Admin.dc.html" style="display:block; padding:11px 14px; border-radius:8px; text-decoration:none; font-size:15px; background:#24493F; color:#FFFFFF; font-weight:600">관리 · 명단과 설정</a>
+</div>
+<a href="NewRequest.dc.html" style="display:block; text-align:center; padding:12px 14px; border-radius:8px; background:#F2B84B; color:#17302A; font-weight:700; text-decoration:none; font-size:15px">새 취합 요청</a>
+<div style="margin-top:auto; padding:12px 14px; border-top:1px solid #2C4F45; display:flex; flex-direction:column; gap:2px">
+<div style="font-size:15px; color:#FFFFFF; font-weight:600">김하늘</div>
+<div style="font-size:13px; color:#A9C2B8">교사 · 3학년 2반 담임 · 관리자</div>
+</div>
+</nav>
+<main style="flex: 999 1 560px; min-width:0; box-sizing:border-box; padding:32px 40px 48px">
+<div style="max-width:1040px; display:flex; flex-direction:column; gap:24px">
+<header style="display:flex; flex-direction:column; gap:6px">
+<h1 style="margin:0; font-size:28px; font-weight:700">관리 · 명단과 설정</h1>
+<div style="font-size:16px; color:#55615A; max-width:65ch">명단과 기준표는 관리자의 구글 드라이브 스프레드시트에 저장됩니다. 시트에서 고치면 여기에 그대로 반영됩니다.</div>
+</header>
+<section style="display:flex; flex-direction:column; gap:12px">
+<div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px"><div style="display:flex; flex-direction:column; gap:2px"><h2 style="margin:0; font-size:18px; font-weight:700">교직원 명단</h2><div style="font-size:14px; color:#55615A">36명 중 6명 표시 · 부서는 교무부와 행정실로 나눕니다</div></div><div style="display:flex; flex-wrap:wrap; gap:8px"><button type="button" style="display:inline-flex; align-items:center; justify-content:center; min-height:44px; box-sizing:border-box; padding:0 18px; border-radius:8px; font-size:15px; font-weight:600; text-decoration:none; white-space:nowrap; background:#FFFFFF; color:#18211C; border:1px solid #B9C4BB">명단 시트 열기</button><button type="button" style="display:inline-flex; align-items:center; justify-content:center; min-height:44px; box-sizing:border-box; padding:0 18px; border-radius:8px; font-size:15px; font-weight:600; text-decoration:none; white-space:nowrap; background:#0E6655; color:#FFFFFF; border:1px solid #0E6655">계정 일괄 발급</button></div></div>
+<div style="background:#FFFFFF; border:1px solid #DDE3DD; border-radius:12px; overflow-x:auto">
+<table class="t" style="min-width:760px">
+<thead><tr><th scope="col" style="width:20%">아이디 (이름)</th><th scope="col" style="width:14%">직종</th><th scope="col" style="width:16%">부서</th><th scope="col" style="width:14%">학년</th><th scope="col" style="width:16%">교원 구분</th><th scope="col" style="width:20%">계정 상태</th></tr></thead>
+<tbody>
+<tr><th scope="row">김하늘</th><td>교사</td><td>교무부</td><td>3학년</td><td>담임</td><td><span style="display:inline-block; padding:3px 10px; border-radius:999px; font-size:13px; font-weight:600; color:#0E6655; background:#E3F1EC; white-space:nowrap">사용 중</span></td></tr>
+<tr><th scope="row">박서연</th><td>교사</td><td>교무부</td><td><br></td><td>비교과</td><td><span style="display:inline-block; padding:3px 10px; border-radius:999px; font-size:13px; font-weight:600; color:#0E6655; background:#E3F1EC; white-space:nowrap">사용 중</span></td></tr>
+<tr><th scope="row">이준호</th><td>교사</td><td>교무부</td><td><br></td><td>비교과</td><td><span style="display:inline-block; padding:3px 10px; border-radius:999px; font-size:13px; font-weight:600; color:#0E6655; background:#E3F1EC; white-space:nowrap">사용 중</span></td></tr>
+<tr><th scope="row">정다은</th><td>교사</td><td>교무부</td><td>1학년</td><td>담임</td><td><span style="display:inline-block; padding:3px 10px; border-radius:999px; font-size:13px; font-weight:600; color:#A8480A; background:#FBEBDD; white-space:nowrap">첫 로그인 전</span></td></tr>
+<tr><th scope="row">오세훈</th><td>일반직</td><td>행정실</td><td><br></td><td><br></td><td><span style="display:inline-block; padding:3px 10px; border-radius:999px; font-size:13px; font-weight:600; color:#0E6655; background:#E3F1EC; white-space:nowrap">사용 중</span></td></tr>
+<tr><th scope="row">한지우</th><td>공무직</td><td>행정실</td><td><br></td><td><br></td><td><span style="display:inline-block; padding:3px 10px; border-radius:999px; font-size:13px; font-weight:600; color:#A8480A; background:#FBEBDD; white-space:nowrap">첫 로그인 전</span></td></tr>
+</tbody>
+</table>
+</div>
+<div style="font-size:14px; color:#55615A">아이디는 본인 이름, 초기 비밀번호는 휴대전화 뒷자리 4자리입니다. 처음 로그인하면 비밀번호를 바꾸게 됩니다. 이름이 같은 분은 이름 뒤에 숫자를 붙입니다.</div>
+</section>
+<section style="display:flex; flex-direction:column; gap:12px">
+<div style="display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px"><div style="display:flex; flex-direction:column; gap:2px"><h2 style="margin:0; font-size:18px; font-weight:700">필수연수 기준표</h2><div style="font-size:14px; color:#55615A">연수마다 들어야 하는 직종과 주기를 정합니다 · 예시 값</div></div><button type="button" style="display:inline-flex; align-items:center; justify-content:center; min-height:44px; box-sizing:border-box; padding:0 18px; border-radius:8px; font-size:15px; font-weight:600; text-decoration:none; white-space:nowrap; background:#FFFFFF; color:#18211C; border:1px solid #B9C4BB">기준표 시트 열기</button></div>
+<div style="background:#FFFFFF; border:1px solid #DDE3DD; border-radius:12px; overflow-x:auto">
+<table class="t" style="min-width:640px">
+<thead><tr><th scope="col" style="width:28%">연수</th><th scope="col" style="width:34%">대상 직종</th><th scope="col" style="width:16%">주기</th><th scope="col" style="width:22%">법정꾸러미</th></tr></thead>
+<tbody>
+<tr><th scope="row">법정꾸러미</th><td>교원, 일반직, 공무직</td><td>매년</td><td>꾸러미</td></tr>
+<tr><th scope="row">아동학대 신고의무자</th><td>교원, 일반직, 공무직</td><td>매년</td><td>꾸러미에 포함</td></tr>
+<tr><th scope="row">학교폭력 예방교육</th><td>교원</td><td>매년</td><td>따로 이수</td></tr>
+<tr><th scope="row">심폐소생술 실습</th><td>교원, 공무직</td><td>매년</td><td>따로 이수</td></tr>
+<tr><th scope="row">학교 회계 실무</th><td>일반직</td><td>2년마다</td><td>따로 이수</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section style="display:flex; flex-wrap:wrap; gap:16px">
+<div style="flex: 1 1 300px; background:#FFFFFF; border:1px solid #DDE3DD; border-radius:12px; padding:16px 20px; display:flex; flex-direction:column; gap:6px"><div style="font-size:15px; font-weight:600">법정꾸러미 현황 공개</div><div style="font-size:14px; color:#55615A">전 교직원에게 이름과 이수 여부만 보입니다. 이수증 파일은 보이지 않습니다.</div></div>
+<div style="flex: 1 1 300px; background:#FFFFFF; border:1px solid #DDE3DD; border-radius:12px; padding:16px 20px; display:flex; flex-direction:column; gap:6px"><div style="font-size:15px; font-weight:600">공문 자동 읽기</div><div style="font-size:14px; color:#55615A">꺼짐 · Claude API 키를 넣으면 켤 수 있습니다. 키는 한 번 저장하면 다시 보이지 않습니다.</div></div>
+<div style="flex: 1 1 300px; background:#FFFFFF; border:1px solid #DDE3DD; border-radius:12px; padding:16px 20px; display:flex; flex-direction:column; gap:6px"><div style="font-size:15px; font-weight:600">이수증 받은 기록</div><div style="font-size:14px; color:#55615A">이번 달 3건 · 전체 기록 보기</div></div>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1200}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

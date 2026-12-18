@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>내 할 일</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0;font-family:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;color:#18211C;background:#F4F6F3}
+a{color:#0E6655}a:hover{color:#0A4A3E}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit}
+:focus-visible{outline:3px solid #F2B84B;outline-offset:2px}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+.t th,.t td{padding:11px 12px;text-align:left;border-bottom:1px solid #DDE3DD;vertical-align:middle}
+.t thead th{background:#EDF1EC;color:#55615A;font-weight:600;font-size:13px}
+.t tbody th{font-weight:600}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+</style>
+</helmet>
+<div style="display:flex; flex-wrap:wrap; min-height:100vh; background:#F4F6F3">
+<nav aria-label="주 메뉴" style="flex: 1 1 232px; box-sizing: border-box; background:#17302A; padding:24px 16px; display:flex; flex-direction:column; gap:24px">
+<div style="display:flex; flex-direction:column; gap:2px; padding:0 14px">
+<div style="font-size:13px; color:#A9C2B8">○○초등학교</div>
+<div style="font-size:20px; font-weight:700; color:#FFFFFF">취합함</div>
+</div>
+<div style="display:flex; flex-direction:column; gap:4px">
+<a href="Main.dc.html" style="display:block; padding:11px 14px; border-radius:8px; text-decoration:none; font-size:15px; background:#24493F; color:#FFFFFF; font-weight:600">내 할 일</a>
+<a href="#" style="display:block; padding:11px 14px; border-radius:8px; text-decoration:none; font-size:15px; color:#C9DBD3">내 이수증</a>
+<a href="#" style="display:block; padding:11px 14px; border-radius:8px; text-decoration:none; font-size:15px; color:#C9DBD3">법정꾸러미 현황</a>
+<a href="TrainingResult.dc.html" style="display:block; padding:11px 14px; border-radius:8px; text-decoration:none; font-size:15px; color:#C9DBD3">내가 만든 요청</a>
+<a href="Admin.dc.html" style="display:block; padding:11px 14px; border-radius:8px; text-decoration:none; font-size:15px; color:#C9DBD3">관리 · 명단과 설정</a>
+</div>
+<a href="NewRequest.dc.html" style="display:block; text-align:center; padding:12px 14px; border-radius:8px; background:#F2B84B; color:#17302A; font-weight:700; text-decoration:none; font-size:15px">새 취합 요청</a>
+<div style="margin-top:auto; padding:12px 14px; border-top:1px solid #2C4F45; display:flex; flex-direction:column; gap:2px">
+<div style="font-size:15px; color:#FFFFFF; font-weight:600">김하늘</div>
+<div style="font-size:13px; color:#A9C2B8">교사 · 3학년 2반 담임 · 관리자</div>
+</div>
+</nav>
+<main style="flex: 999 1 560px; min-width:0; box-sizing:border-box; padding:32px 40px 48px">
+<div style="max-width:1040px; display:flex; flex-direction:column; gap:24px">
+<header style="display:flex; flex-direction:column; gap:6px">
+<h1 style="margin:0; font-size:28px; font-weight:700; text-wrap:balance">내 할 일</h1>
+<div style="font-size:16px; color:#55615A">낼 것이 3건 남았습니다. 가장 빠른 기한은 12월 22일 월요일입니다.</div>
+</header>
+<div style="display:flex; flex-wrap:wrap; gap:24px; align-items:flex-start">
+<section style="flex: 3 1 520px; min-width:0; display:flex; flex-direction:column; gap:12px">
+<div style="display:flex; flex-direction:column; gap:2px"><h2 style="margin:0; font-size:18px; font-weight:700">내가 내야 할 것</h2><div style="font-size:14px; color:#55615A">기한이 빠른 순서</div></div>
+<div style="background:#FFFFFF; border:1px solid #DDE3DD; border-radius:12px; overflow:hidden">
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; padding:16px 20px; border-bottom:1px solid #DDE3DD">
+<div style="flex: 1 1 320px; min-width:0; display:flex; flex-direction:column; gap:6px">
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px"><span style="display:inline-block; padding:3px 9px; border-radius:6px; font-size:12px; font-weight:600; color:#1F4E8C; background:#E4ECF7; white-space:nowrap">파일</span><span style="font-size:16px; font-weight:600">2027학년도 3학년 평가계획</span></div>
+<div style="font-size:14px; color:#55615A">요청 박서연 (교무부) · <span style="color:#A8480A; font-weight:600">기한 12.22. 월</span></div>
+</div>
+<span style="display:inline-block; padding:3px 10px; border-radius:999px; font-size:13px; font-weight:600; color:#A8480A; background:#FBEBDD; white-space:nowrap">미제출</span>
+<a href="#" style="display:inline-flex; align-items:center; justify-content:center; min-height:44px; box-sizing:border-box; padding:0 18px; border-radius:8px; font-size:15px; font-weight:600; text-decoration:none; white-space:nowrap; background:#0E6655; color:#FFFFFF; border:1px solid #0E6655">파일 올리기</a>
+</div>
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; padding:16px 20px; border-bottom:1px solid #DDE3DD">
+<div style="flex: 1 1 320px; min-width:0; display:flex; flex-direction:column; gap:6px">
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px"><span style="display:inline-block; padding:3px 9px; border-radius:6px; font-size:12px; font-weight:600; color:#5B3F8C; background:#ECE6F5; white-space:nowrap">표 입력</span><span style="font-size:16px; font-weight:600">3학년 체육복 사이즈 조사</span></div>
+<div style="font-size:14px; color:#55615A">요청 이준호 (교무부) · <span style="color:#55615A; font-weight:600">기한 12.24. 수</span></div>
+</div>
+<span style="display:inline-block; padding:3px 10px; border-radius:999px; font-size:13px; font-weight:600; color:#A8480A; background:#FBEBDD; white-space:nowrap">18 / 24명 입력</span>
+<a href="TableInput.dc.html" style="display:inline-flex; align-items:center; justify-content:center; min-height:44px; box-sizing:border-box; padding:0 18px; border-radius:8px; font-size:15px; font-weight:600; text-decoration:none; white-space:nowrap; background:#0E6655; color:#FFFFFF; border:1px solid #0E6655">이어서 입력</a>
+</div>
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; padding:16px 20px; border-bottom:1px solid #DDE3DD">
+<div style="flex: 1 1 320px; min-width:0; display:flex; flex-direction:column; gap:6px">
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px"><span style="display:inline-block; padding:3px 9px; border-radius:6px; font-size:12px; font-weight:600; color:#0E6655; background:#E3F1EC; white-space:nowrap">연수</span><span style="font-size:16px; font-weight:600">2026 아동학대 예방교육 이수 조사</span></div>
+<div style="font-size:14px; color:#55615A">요청 최민지 (교무부) · <span style="color:#55615A; font-weight:600">기한 12.26. 금</span></div>
+</div>
+<span style="display:inline-block; padding:3px 10px; border-radius:999px; font-size:13px; font-weight:600; color:#A8480A; background:#FBEBDD; white-space:nowrap">이수증 미제출</span>
+<a href="#" style="display:inline-flex; align-items:center; justify-content:center; min-height:44px; box-sizing:border-box; padding:0 18px; border-radius:8px; font-size:15px; font-weight:600; text-decoration:none; white-space:nowrap; background:#0E6655; color:#FFFFFF; border:1px solid #0E6655">이수증 올리기</a>
+</div>
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:12px 16px; padding:16px 20px; border-bottom:1px solid #DDE3DD">
+<div style="flex: 1 1 320px; min-width:0; display:flex; flex-direction:column; gap:6px">
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px"><span style="display:inline-block; padding:3px 9px; border-radius:6px; font-size:12px; font-weight:600; color:#1F4E8C; background:#E4ECF7; white-space:nowrap">파일</span><span style="font-size:16px; font-weight:600">3학년 교육과정 운영 계획</span></div>
+<div style="font-size:14px; color:#55615A">요청 박서연 (교무부) · <span style="color:#55615A; font-weight:600">기한 12.19. 금</span></div>
+</div>
+<span style="display:inline-block; padding:3px 10px; border-radius:999px; font-size:13px; font-weight:600; color:#0E6655; background:#E3F1EC; white-space:nowrap">12.15. 제출 완료</span>
+
+</div>
+<div style="padding:14px 20px; font-size:14px; color:#55615A">연수 이수 조사는 이수증을 미리 올려 두었다면 따로 할 일이 없습니다.</div>
+</div>
+</section>
+<section style="flex: 2 1 320px; min-width:0; display:flex; flex-direction:column; gap:12px">
+<div style="display:flex; flex-direction:column; gap:2px"><h2 style="margin:0; font-size:18px; font-weight:700">내 연수 현황</h2><div style="font-size:14px; color:#55615A">2026년 · 교사 기준 필수연수</div></div>
+<div style="background:#FFFFFF; border:1px solid #DDE3DD; border-radius:12px; padding:20px; display:flex; flex-direction:column; gap:16px">
+<div style="display:flex; flex-direction:column; gap:8px">
+<div style="display:flex; align-items:center; justify-content:space-between; gap:12px"><span style="font-size:16px; font-weight:600">법정꾸러미</span><span style="display:inline-block; padding:3px 10px; border-radius:999px; font-size:13px; font-weight:600; color:#0E6655; background:#E3F1EC; white-space:nowrap">이수 · 11.03.</span></div>
+<div style="font-size:14px; color:#55615A">이수증 한 장으로 아래 연수가 함께 채워집니다. 15시간</div>
+<div style="display:flex; flex-wrap:wrap; gap:6px; font-size:13px">
+<span style="padding:3px 8px; border:1px solid #DDE3DD; border-radius:6px">성희롱·성폭력 예방</span>
+<span style="padding:3px 8px; border:1px solid #DDE3DD; border-radius:6px">아동학대 신고의무자</span>
+<span style="padding:3px 8px; border:1px solid #DDE3DD; border-radius:6px">장애 인식 개선</span>
+<span style="padding:3px 8px; border:1px solid #DDE3DD; border-radius:6px">청렴</span>
+<span style="padding:3px 8px; border:1px solid #DDE3DD; border-radius:6px">개인정보 보호</span>
+</div>
+</div>
+<div style="border-top:1px solid #DDE3DD; padding-top:14px; display:flex; flex-direction:column; gap:10px; font-size:15px">
+<div style="display:flex; align-items:center; justify-content:space-between; gap:12px"><span>학교폭력 예방교육</span><span style="display:inline-block; padding:3px 10px; border-radius:999px; font-size:13px; font-weight:600; color:#0E6655; background:#E3F1EC; white-space:nowrap">이수 · 04.17.</span></div>
+<div style="display:flex; align-items:center; justify-content:space-between; gap:12px"><span>심폐소생술 실습</span><span style="display:inline-block; padding:3px 10px; border-radius:999px; font-size:13px; font-weight:600; color:#A8480A; background:#FBEBDD; white-space:nowrap">미이수</span></div>
+</div>
+<label for="certfile" style="display:flex; flex-direction:column; gap:4px; align-items:center; text-align:center; padding:18px 14px; border:2px dashed #9DB3A8; border-radius:10px; background:#F4F8F5; cursor:pointer">
+<span style="font-size:15px; font-weight:600; color:#0E6655">이수증 올리기</span>
+<span style="font-size:13px; color:#55615A">PDF나 사진을 올리면 연수명·이수일·시간을 읽어서 채워 드립니다</span>
+<input id="certfile" type="file" style="font-size:13px; max-width:100%">
+</label>
+</div>
+<div style="background:#FFFFFF; border:1px solid #DDE3DD; border-radius:12px; padding:16px 20px; display:flex; flex-direction:column; gap:6px">
+<div style="font-size:14px; font-weight:600">내 이수증을 받아 간 기록</div>
+<div style="font-size:14px; color:#55615A">12.10. 최민지 · 아동학대 예방교육 조사 · 사유: 교육지원청 사본 제출</div>
+</div>
+</section>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
