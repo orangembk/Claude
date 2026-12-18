@@ -253,3 +253,16 @@ test('files 없이 부른 1단계 action은 그대로 돈다', () => {
   assert.strictEqual(r.ok, true);
   assert.strictEqual(core.handle({ action: 'settings.get', token: s.staff }, s.store, s.platform).ok, true);
 });
+test('이수증 응답에는 주제마다 이어지는 연수 이름이 함께 온다', () => {
+  const s = setup2();
+  s.files.setText(CERT_TEXTS.VISUAL_2024);
+  const up = s.call('cert.upload', s.staff, PDF).data.cert;
+  assert.strictEqual(up.topicCourses.length, up.topics.length);
+  const pairs = Object.fromEntries(up.topics.map((t, i) => [t, up.topicCourses[i]]));
+  assert.strictEqual(pairs['4대폭력예방'], '4대폭력');
+  assert.strictEqual(pairs['다문화'], '다문화교육');
+  assert.strictEqual(pairs['통일의식'], '');
+  assert.deepStrictEqual(s.call('cert.list', s.staff).data.certs[0].topicCourses, up.topicCourses);
+  const saved = s.call('cert.confirm', s.staff, Object.assign({}, up, { topics: ['인성', '통일의식'] })).data.cert;
+  assert.deepStrictEqual(saved.topicCourses, ['인성', '']);
+});

@@ -63,15 +63,15 @@ var ACTIONS = {
   },
   'cert.upload': {
     auth: true,
-    run: function (c) { return uploadCertificate(c.store, c.platform, c.files, c.user, c.payload); },
+    run: function (c) { return withTopicCourses_(c.store, uploadCertificate(c.store, c.platform, c.files, c.user, c.payload)); },
   },
   'cert.list': {
     auth: true,
-    run: function (c) { return listCertificates(c.store, c.user); },
+    run: function (c) { return withTopicCourses_(c.store, listCertificates(c.store, c.user)); },
   },
   'cert.confirm': {
     auth: true,
-    run: function (c) { return confirmCertificate(c.store, c.user, c.payload); },
+    run: function (c) { return withTopicCourses_(c.store, confirmCertificate(c.store, c.user, c.payload)); },
   },
   'cert.delete': {
     auth: true,
@@ -127,6 +127,17 @@ var ACTIONS = {
     },
   },
 };
+
+// 화면이 꾸러미 주제를 연수 체크 목록으로 보여 줄 수 있게, 주제마다 이어지는 연수 이름(없으면 '')을 붙인다.
+function withTopicCourses_(store, response) {
+  if (!response.ok) return response;
+  var courses = listCourses(store);
+  var certs = response.data.certs || (response.data.cert ? [response.data.cert] : []);
+  certs.forEach(function (cert) {
+    cert.topicCourses = cert.topics.map(function (topic) { return matchTopic(courses, topic); });
+  });
+  return response;
+}
 
 // 요청의 year(없으면 올해)에 맞는 기준 기간. 고를 수 있는 연도는 올해와 지난 두 해. 범위 밖이면 null.
 function statusView_(c) {

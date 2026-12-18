@@ -2,7 +2,8 @@
 // 실제 뒷단과 같은 core 코드를 브라우저에서 돌리고, 자료는 이 탭의 sessionStorage에만 둔다.
 (function () {
   var DATA_KEY = 'chwihap.demo';
-  var CORE = ['util.js', 'password.js', 'accounts.js', 'auth.js', 'settings.js', 'router.js'];
+  var FILES_KEY = 'chwihap.demo.files';
+  var CORE = ['util.js', 'password.js', 'accounts.js', 'auth.js', 'settings.js', 'certparse.js', 'courses.js', 'status.js', 'certs.js', 'router.js'];
 
   // 동기 SHA-256 (UTF-8 입력, hex 출력). Web Crypto는 비동기라 core가 쓸 수 없다.
   var K = [];
@@ -73,6 +74,31 @@
     },
   };
 
+  // 연습용 파일 보관함. 실제로는 구글 드라이브가 맡는 일이다.
+  // 글자 뽑기 흉내: 올린 내용이 글자이고 "이 수 증"이 들어 있으면 그 글자를 그대로 돌려준다.
+  var fileItems = {};
+  var files = {
+    save: function (ownerId, fileName, mimeType, base64) {
+      var id = 'demo-' + platform.randomHex(6);
+      fileItems[id] = { fileName: fileName, mimeType: mimeType, base64: base64 };
+      return id;
+    },
+    extractText: function (fileId) {
+      var item = fileItems[fileId];
+      if (!item) return '';
+      var binary = atob(item.base64);
+      var bytes = new Uint8Array(binary.length);
+      for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      var decoded = new TextDecoder('utf-8').decode(bytes);
+      return decoded.indexOf('이 수 증') !== -1 ? decoded : '';
+    },
+    read: function (fileId) {
+      var item = fileItems[fileId];
+      return item ? { fileName: item.fileName, mimeType: item.mimeType, base64: item.base64 } : null;
+    },
+    remove: function (fileId) { delete fileItems[fileId]; },
+  };
+
   function person(id, job, dept, grade, role, last4, admin) {
     return { 아이디: id, 직종: job, 부서: dept, 학년: grade, 반: '', 교원구분: role, 관리자: admin ? 'TRUE' : '', 전화뒷자리: last4, 비밀번호: '', 상태: '', 첫로그인: '', 실패횟수: '' };
   }
@@ -89,11 +115,15 @@
       세션: [],
       설정: [{ 항목: '학교이름', 값: '마천초등학교' }],
       직종: [{ 이름: '교원' }, { 이름: '일반직' }, { 이름: '공무직' }],
+      필수연수: DEFAULT_COURSES.map(textRow),
+      이수증: [],
     };
     issueAccounts(store, platform);
   }
   function save() {
-    try { sessionStorage.setItem(DATA_KEY, JSON.stringify(tabs)); } catch (e) { /* 저장 못 해도 이 화면에서는 계속 쓸 수 있다 */ }
+    // 저장 못 해도(큰 파일로 저장 공간이 넘쳐도) 이 화면에서는 계속 쓸 수 있다.
+    try { sessionStorage.setItem(DATA_KEY, JSON.stringify(tabs)); } catch (e) { /* 넘어감 */ }
+    try { sessionStorage.setItem(FILES_KEY, JSON.stringify(fileItems)); } catch (e) { /* 넘어감 */ }
   }
 
   function loadCore(i) {
@@ -111,15 +141,17 @@
     sha256Hex: sha256Hex,
     handle: function (request) {
       // 실제 뒷단처럼 JSON으로 한 번 오갔다 온 값을 돌려준다.
-      var response = JSON.parse(JSON.stringify(handle(JSON.parse(JSON.stringify(request)), store, platform)));
+      var response = JSON.parse(JSON.stringify(handle(JSON.parse(JSON.stringify(request)), store, platform, files)));
       save();
       return response;
     },
     ready: loadCore(0).then(function () {
       var saved = null;
       try { saved = JSON.parse(sessionStorage.getItem(DATA_KEY)); } catch (e) { saved = null; }
-      if (saved && saved['교직원']) tabs = saved;
-      else { seed(); save(); }
+      if (saved && saved['교직원'] && saved['필수연수']) {
+        tabs = saved;
+        try { fileItems = JSON.parse(sessionStorage.getItem(FILES_KEY)) || {}; } catch (e) { fileItems = {}; }
+      } else { seed(); save(); }
     }),
   };
 })();

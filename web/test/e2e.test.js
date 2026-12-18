@@ -4,7 +4,11 @@ const { chromium } = require('playwright');
 const { startServer } = require('./server.js');
 
 let server, browser;
-before(async () => { server = await startServer(); browser = await chromium.launch(); });
+// 글자 설정이 없는 시험 기계(LANG 없음)에서는 브라우저가 한글 파일 이름을 'download'로 바꿔 버리므로 UTF-8로 띄운다.
+before(async () => {
+  server = await startServer();
+  browser = await chromium.launch({ env: Object.assign({}, process.env, { LC_ALL: 'C.UTF-8' }) });
+});
 after(async () => { await browser.close(); await server.close(); });
 
 async function open(query, viewport) {
@@ -154,7 +158,7 @@ test('홈에는 빈 상태 안내가 보인다', async () => {
   await enter(page, '박서연', '4821');
   await page.getByText('아직 받은 요청이 없습니다.').waitFor();
   await page.getByText('이수증 올리기는 다음 단계에서 열립니다.').waitFor();
-  const soon = page.getByRole('link', { name: /내 이수증/ });
+  const soon = page.getByRole('link', { name: /내가 만든 요청/ });
   assert.strictEqual(await soon.getAttribute('aria-disabled'), 'true');
   await soon.click({ force: true }); // aria-disabled라 그냥은 누를 수 없다. 눌러도 이동하지 않는지 본다
   await heading(page, '내 할 일').waitFor();
@@ -302,5 +306,229 @@ test('내 컴퓨터가 아닌 주소에서는 ?s=demo로도 연습용 화면이 
   await page.goto('http://chwihap.test/web/index.html?s=demo');
   await page.getByText('주소의 학교 코드를 찾을 수 없습니다.').waitFor();
   assert.strictEqual(await page.evaluate(() => typeof App.demo), 'undefined');
+  await context.close();
+});
+
+// ── 내 이수증 ──
+const fs = require('node:fs');
+const CERT = require('../../backend/test/fixtures/cert-texts.js');
+const FILE_LABEL = '이수증 파일 (PDF, JPG, PNG · 10MB까지)';
+const pdf = (text, name) => ({ name: name || '이수증.pdf', mimeType: 'application/pdf', buffer: Buffer.from(text) });
+async function openCerts(page) {
+  await page.getByRole('link', { name: '내 이수증' }).click();
+  await heading(page, '내 이수증').waitFor();
+}
+async function uploadCert(page, file) {
+  await page.getByLabel(FILE_LABEL).setInputFiles(file);
+  await page.getByRole('button', { name: '올리기' }).click();
+}
+const confirmForm = (page) => page.getByRole('form', { name: '이수증 내용 확인' });
+const certItems = (page) => page.locator('.cert-item');
+async function saveForm(page) {
+  await page.getByRole('button', { name: '확인하고 저장' }).click();
+}
+
+test('이수증을 올리면 읽은 값이 확인 양식에 채워진다', async () => {
+  const { page, context, errors } = await open();
+  await enter(page, '김하늘', '0123');
+  await openCerts(page);
+  await page.getByText('아직 올린 이수증이 없습니다.').waitFor();
+  await uploadCert(page, pdf(CERT.SCRAMBLED_2026));
+  await confirmForm(page).waitFor();
+  await page.getByText('이수증에서 읽은 내용입니다. 맞는지 확인하고 저장해 주세요.').waitFor();
+  assert.strictEqual(await page.getByLabel('연수명').inputValue(), '(교원)2026년 법정의무연수 꾸러미 과정 I, II (통합)');
+  assert.strictEqual(await page.getByLabel('시작일').inputValue(), '2026-03-21');
+  assert.strictEqual(await page.getByLabel('이수일').inputValue(), '2026-03-22');
+  assert.strictEqual(await page.getByLabel('시간(분)').inputValue(), '1500');
+  assert.strictEqual(await page.getByLabel('이수번호').inputValue(), '가상교연-2026-000001');
+  assert.strictEqual(await page.getByLabel('법정의무연수 꾸러미 이수증입니다').isChecked(), true);
+  assert.strictEqual(await page.getByLabel('꾸러미 연도').inputValue(), '2026');
+  const topics = page.getByRole('group', { name: '포함된 연수' }).getByRole('checkbox');
+  assert.strictEqual(await topics.count(), 16);
+  assert.strictEqual(await page.getByRole('group', { name: '포함된 연수' }).getByRole('checkbox', { checked: true }).count(), 16);
+  assert.strictEqual(await page.getByLabel('해당하는 필수연수').count(), 0);
+  // 아직 확인 전: 목록에는 확인 필요로 보인다
+  assert.strictEqual((await certItems(page).first().locator('.pill').textContent()).trim(), '확인 필요');
+  await saveForm(page);
+  await confirmForm(page).waitFor({ state: 'detached' });
+  const item = certItems(page).first();
+  await item.locator('.pill', { hasText: '확인함' }).waitFor();
+  await item.getByText('꾸러미 2026').waitFor();
+  await item.getByText('2026-03-22 · 25시간 · 가상교연-2026-000001').waitFor();
+  assert.strictEqual(await certItems(page).count(), 1);
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('꾸러미 체크를 풀면 해당하는 필수연수를 고른다', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  await openCerts(page);
+  await uploadCert(page, pdf(CERT.PLAIN_COURSE));
+  await confirmForm(page).waitFor();
+  assert.strictEqual(await page.getByLabel('법정의무연수 꾸러미 이수증입니다').isChecked(), false);
+  assert.strictEqual(await page.getByLabel('해당하는 필수연수').inputValue(), '학교폭력');
+  assert.strictEqual(await page.getByRole('group', { name: '포함된 연수' }).count(), 0);
+  await page.getByLabel('법정의무연수 꾸러미 이수증입니다').check();
+  assert.strictEqual(await page.getByLabel('꾸러미 연도').inputValue(), '2026');
+  assert.strictEqual(await page.getByLabel('해당하는 필수연수').count(), 0);
+  await page.getByLabel('법정의무연수 꾸러미 이수증입니다').uncheck();
+  await saveForm(page);
+  await certItems(page).first().getByText('2026-05-10 · 15시간 · 가상교연-2026-000003').waitFor();
+  assert.strictEqual(await certItems(page).first().getByText(/꾸러미/).count(), 0);
+  await context.close();
+});
+test('기준표에 없는 주제는 따로 보여 주고 그대로 둔다', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  await openCerts(page);
+  await uploadCert(page, pdf(CERT.VISUAL_2024));
+  await confirmForm(page).waitFor();
+  await page.getByText('기준표에 없는 주제: 통일의식').waitFor();
+  const group = page.getByRole('group', { name: '포함된 연수' });
+  assert.strictEqual(await group.getByRole('checkbox', { checked: true }).count(), 15);
+  assert.strictEqual(await group.getByLabel('감염병예방').isChecked(), false);
+  assert.strictEqual(await group.getByLabel('4대폭력').isChecked(), true);
+  await saveForm(page);
+  await certItems(page).first().locator('.pill', { hasText: '확인함' }).waitFor();
+  await certItems(page).first().getByRole('button', { name: '고치기' }).click();
+  await page.getByText('기준표에 없는 주제: 통일의식').waitFor();
+  assert.strictEqual(await page.getByRole('group', { name: '포함된 연수' }).getByRole('checkbox', { checked: true }).count(), 15);
+  await context.close();
+});
+test('글자를 못 읽은 파일은 직접 채워 저장한다', async () => {
+  const { page, context, errors } = await open();
+  await enter(page, '박서연', '4821');
+  await openCerts(page);
+  await uploadCert(page, { name: '사진.png', mimeType: 'image/png', buffer: Buffer.from(CERT.GARBAGE) });
+  await page.getByRole('alert').filter({ hasText: '이수증 글자를 읽지 못했습니다. 아래 칸을 직접 채워 주세요.' }).waitFor();
+  assert.strictEqual(await page.getByLabel('연수명').inputValue(), '');
+  await page.getByLabel('연수명').fill('수업 나눔 직무연수');
+  await page.getByLabel('이수일').fill('2026-06-30');
+  await saveForm(page);
+  const item = certItems(page).first();
+  await item.getByText('수업 나눔 직무연수').waitFor();
+  await item.getByText('2026-06-30 · - · -').waitFor();
+  await item.locator('.pill', { hasText: '확인함' }).waitFor();
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('확인 양식의 잘못된 값은 안내가 보인다', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  await openCerts(page);
+  await uploadCert(page, pdf(CERT.PLAIN_COURSE));
+  await confirmForm(page).waitFor();
+  await page.getByLabel('연수명').fill('');
+  await saveForm(page);
+  await confirmForm(page).getByRole('alert').filter({ hasText: '연수명을 적어 주세요.' }).waitFor();
+  await page.getByLabel('연수명').fill('학교폭력 예방');
+  await page.getByLabel('시간(분)').fill('열다섯');
+  await saveForm(page);
+  await confirmForm(page).getByRole('alert').filter({ hasText: '시간은 분 단위 숫자로 적어 주세요. 예: 25시간이면 1500' }).waitFor();
+  assert.strictEqual((await certItems(page).first().locator('.pill').textContent()).trim(), '확인 필요');
+  await context.close();
+});
+test('올릴 수 없는 파일은 안내가 보인다', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  await openCerts(page);
+  await page.getByRole('button', { name: '올리기' }).click();
+  await page.getByRole('alert').filter({ hasText: '올릴 파일을 먼저 골라 주세요.' }).waitFor();
+  await uploadCert(page, { name: '메모.txt', mimeType: 'text/plain', buffer: Buffer.from('메모') });
+  await page.getByRole('alert').filter({ hasText: 'PDF, JPG, PNG 파일만 올릴 수 있습니다.' }).waitFor();
+  await uploadCert(page, { name: '큰파일.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(10 * 1024 * 1024 + 1) });
+  await page.getByRole('alert').filter({ hasText: '파일이 10MB보다 큽니다. 더 작은 파일로 올려 주세요.' }).waitFor();
+  await uploadCert(page, { name: '빈파일.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(0) });
+  await page.getByRole('alert').filter({ hasText: '파일 내용이 비어 있습니다. 다시 골라 주세요.' }).waitFor();
+  assert.strictEqual(await certItems(page).count(), 0);
+  await context.close();
+});
+test('다른 사람 이름의 이수증은 알려 준다', async () => {
+  const { page, context } = await open();
+  await enter(page, '박서연', '4821');
+  await openCerts(page);
+  await uploadCert(page, pdf(CERT.PLAIN_COURSE));
+  await page.getByRole('alert').filter({ hasText: '이수증의 이름이 로그인한 이름과 다릅니다. 본인 이수증이 맞는지 확인해 주세요.' }).waitFor();
+  await context.close();
+});
+test('삭제하면 목록에서 사라지고 새로고침해도 없다', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  await openCerts(page);
+  await uploadCert(page, pdf(CERT.PLAIN_COURSE));
+  await confirmForm(page).waitFor();
+  await saveForm(page);
+  const item = certItems(page).first();
+  await item.getByRole('button', { name: '삭제' }).click();
+  await item.getByText('이 이수증을 지울까요? 파일도 함께 지워집니다.').waitFor();
+  await item.getByRole('button', { name: '취소' }).click();
+  assert.strictEqual(await certItems(page).count(), 1);
+  await item.getByRole('button', { name: '삭제' }).click();
+  await item.getByRole('button', { name: '삭제' }).last().click();
+  await page.getByText('아직 올린 이수증이 없습니다.').waitFor();
+  await page.reload();
+  await heading(page, '내 이수증').waitFor();
+  await page.getByText('아직 올린 이수증이 없습니다.').waitFor();
+  await context.close();
+});
+test('파일 받기는 올린 파일을 그대로 내려준다', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  await openCerts(page);
+  const file = pdf(CERT.PLAIN_COURSE, '학교폭력 이수증.pdf');
+  await uploadCert(page, file);
+  await confirmForm(page).waitFor();
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    certItems(page).first().getByRole('button', { name: '파일 받기' }).click(),
+  ]);
+  assert.strictEqual(download.suggestedFilename(), '학교폭력 이수증.pdf');
+  assert.deepStrictEqual(fs.readFileSync(await download.path()), file.buffer);
+  await context.close();
+});
+test('확인 전인 이수증은 새로고침 뒤에도 확인 필요로 남고 고치기로 다시 열린다', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  await openCerts(page);
+  await uploadCert(page, pdf(CERT.SCRAMBLED_2026));
+  await confirmForm(page).waitFor();
+  await page.getByRole('button', { name: '취소' }).click();
+  await confirmForm(page).waitFor({ state: 'detached' });
+  await page.reload();
+  await heading(page, '내 이수증').waitFor();
+  const item = certItems(page).first();
+  assert.strictEqual((await item.locator('.pill').textContent()).trim(), '확인 필요');
+  await item.getByRole('button', { name: '고치기' }).click();
+  await confirmForm(page).waitFor();
+  assert.strictEqual(await page.getByLabel('이수일').inputValue(), '2026-03-22');
+  await saveForm(page);
+  await item.locator('.pill', { hasText: '확인함' }).waitFor();
+  await context.close();
+});
+test('남의 이수증은 목록에 보이지 않는다', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  await openCerts(page);
+  await uploadCert(page, pdf(CERT.PLAIN_COURSE));
+  await confirmForm(page).waitFor();
+  await saveForm(page);
+  await certItems(page).first().waitFor();
+  await logout(page);
+  await enter(page, '박서연', '4821');
+  await openCerts(page);
+  await page.getByText('아직 올린 이수증이 없습니다.').waitFor();
+  await context.close();
+});
+test('좁은 화면(390px)에서 내 이수증이 가로로 넘치지 않는다', async () => {
+  const { page, context } = await open(undefined, { width: 390, height: 844 });
+  await enter(page, '김하늘', '0123');
+  await openCerts(page);
+  await uploadCert(page, pdf(CERT.SCRAMBLED_2026, '아주 긴 이름의 이수증 파일입니다 2026년 법정의무연수 꾸러미 과정 통합.pdf'));
+  await confirmForm(page).waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  await saveForm(page);
+  await certItems(page).first().locator('.pill', { hasText: '확인함' }).waitFor();
+  await certItems(page).first().getByRole('button', { name: '삭제' }).click();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
   await context.close();
 });

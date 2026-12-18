@@ -50,6 +50,10 @@ function matchTopic(courses, topic) {
   var text = normalizeTopic(topic);
   var best = '';
   var bestLength = 1; // 한 글자 낱말은 쓰지 않는다
+  // 연수 이름과 똑같으면 낱말을 볼 것 없이 그 연수다(화면에서 연수 이름으로 저장한 주제).
+  for (var i = 0; i < courses.length; i++) {
+    if (text !== '' && normalizeTopic(courses[i].name) === text) return courses[i].name;
+  }
   courses.forEach(function (course) {
     course.keywords.forEach(function (raw) {
       var keyword = raw.replace(/\s+/g, '');

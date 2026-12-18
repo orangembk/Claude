@@ -52,6 +52,7 @@
     if (user.mustChangePassword) return App.showChangePassword(true);
     var page = location.hash.replace('#', '') || 'home';
     if (page === 'admin') return App.showAdmin();
+    if (page === 'certs') return App.showCerts();
     if (page === 'password') return App.showChangePassword(false);
     return App.showHome();
   }

@@ -24,7 +24,7 @@ App.shell = function (activeKey, content) {
     ]),
     App.el('div', { class: 'side-links' }, [
       link('home', '내 할 일', '#home'),
-      soon('내 이수증'),
+      link('certs', '내 이수증', '#certs'),
       soon('법정꾸러미 현황'),
       soon('내가 만든 요청'),
       user.isAdmin ? link('admin', '관리 · 명단과 설정', '#admin') : null,

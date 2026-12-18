@@ -51,3 +51,15 @@ test('관리자가 고친 줄을 너그럽게 읽는다', () => {
   assert.deepStrictEqual(list[1], { name: '안전', jobs: ['교원'], cycleYears: 1, minutes: null, keywords: ['안전'], inPackage: true });
   assert.strictEqual(list[2].cycleYears, 1);
 });
+
+test('주제가 연수 이름과 똑같으면 찾는 낱말이 달라도 그 연수다', () => {
+  const { loadCore, makeMemStore } = require('./helpers.js');
+  const c = loadCore();
+  const courses = c.listCourses(makeMemStore({ 필수연수: [
+    { 이름: '청렴 교육', 대상직종: '전체', 주기: '', 필요시간: '', 찾는낱말: '부패방지', 꾸러미: 'TRUE' },
+    { 이름: '안전', 대상직종: '전체', 주기: '', 필요시간: '', 찾는낱말: '청렴교육과정', 꾸러미: 'TRUE' },
+  ] }));
+  assert.strictEqual(c.matchTopic(courses, '청렴교육'), '청렴 교육');
+  assert.strictEqual(c.matchTopic(courses, '청렴 교육 2'), '청렴 교육');
+  assert.strictEqual(c.matchTopic(courses, '부패방지1'), '청렴 교육');
+});
