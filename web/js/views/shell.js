@@ -19,7 +19,6 @@ App.shell = function (activeKey, content) {
       link('home', '내 할 일', '#home'),
       link('certs', '내 이수증', '#certs'),
       link('package', '법정꾸러미 현황', '#package'),
-      link('courses', '연수 현황', '#courses'),
       link('requests', '내가 만든 요청', '#requests'),
       user.isAdmin ? link('admin', '관리 · 명단과 설정', '#admin') : null,
       user.isAdmin ? link('admin-courses', '관리 · 연수 목록', '#admin-courses') : null,

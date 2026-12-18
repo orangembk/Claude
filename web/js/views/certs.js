@@ -6,6 +6,14 @@ App.minutesText = function (minutes) {
   if (hours === 0) return rest + '분';
   return hours + '시간' + (rest ? ' ' + rest + '분' : '');
 };
+// 분을 시간으로. 15, 1.5처럼 적는다.
+App.hoursText = function (minutes) {
+  return String(Math.round(minutes / 6) / 10);
+};
+// '10/15시간'처럼, 더한 시간과 필요한 시간.
+App.sumText = function (total, need) {
+  return App.hoursText(total) + '/' + App.hoursText(need) + '시간';
+};
 
 App.showCerts = function () {
   var MAX_BYTES = 10 * 1024 * 1024;

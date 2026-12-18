@@ -1,6 +1,6 @@
-// 관리 · 연수 목록: 직종별 필수연수를 더하고 고치고 지운다. 권한 검사와 값 검사는 서버가 한다.
+// 관리 · 연수 목록: 직종별 필수연수를 고치고 지운다. 새 연수는 '새 취합 요청'에서 이름을 적어 조사하므로 여기서 더하지 않는다. 권한 검사와 값 검사는 서버가 한다.
 App.showAdminCourses = function () {
-  var header = App.pageHeader('연수 목록', '직종별로 들어야 하는 연수를 정합니다. 법정꾸러미에 든 연수는 꾸러미 이수증 한 장으로 확인하고, 그 밖의 연수는 연수 현황 화면에 보입니다.');
+  var header = App.pageHeader('연수 목록', '법정꾸러미에 든 연수와 대상 직종을 고칩니다. 법정꾸러미 밖의 연수는 새 취합 요청에서 연수 이름을 적어 조사합니다.');
   var topError = App.notice('error');
   var listError = App.notice('error');
   var listOk = App.notice('ok');
@@ -59,12 +59,13 @@ App.showAdminCourses = function () {
       App.el('thead', {}, [App.el('tr', {}, ['연수', '대상 직종', '주기', '필요 시간', '찾는 낱말', '할 일'].map(function (h) { return App.el('th', { scope: 'col', text: h }); }))]),
       body,
     ]));
-    if (!courses.length) tableHolder.appendChild(App.el('p', { class: 'empty', text: '연수가 없습니다. 아래에서 더해 주세요.' }));
+    if (!courses.length) tableHolder.appendChild(App.el('p', { class: 'empty', text: '연수가 없습니다.' }));
   }
 
-  // course가 있으면 고치기, 없으면 새로 더하기.
+  // course가 있으면 고치는 양식을 보이고, 없으면 양식을 닫는다.
   function drawForm(course) {
-    var editing = !!course;
+    if (!course) { formHolder.textContent = ''; return; }
+    var editing = true;
     var name = App.field('ac-name', '연수 이름', { value: editing ? course.name : '', maxlength: 30, autocomplete: 'off' });
     var cycle = App.field('ac-cycle', '주기(년)', { type: 'number', min: 1, max: 10, step: 1, inputmode: 'numeric', value: editing ? course.cycleYears : 1, 'aria-describedby': 'ac-cycle-hint' });
     cycle.wrap.appendChild(App.el('p', { id: 'ac-cycle-hint', class: 'hint', text: '해마다 듣는 연수는 1, 3년에 한 번이면 3' }));
