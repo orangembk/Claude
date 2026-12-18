@@ -4,7 +4,7 @@ var TAB_COURSES = '필수연수';
 
 // 2026년 교원 법정꾸러미 이수증에 적힌 16개 주제. 다른 직종의 대상 여부는 관리자가 시트에서 정한다.
 var DEFAULT_COURSES = [
-  ['긴급복지', '긴급복지'], ['장애인식', '장애인식'], ['장애인학대', '장애인학대'], ['부정청탁', '부정청탁,청탁금지'],
+  ['긴급복지', '긴급복지'], ['장애인식', '장애인식,장애인인식'], ['장애인학대', '장애인학대'], ['부정청탁', '부정청탁,청탁금지'],
   ['부패방지', '부패방지,청렴'], ['정보공개', '정보공개'], ['감염병예방', '감염병'], ['공직자안보', '공직자안보,안보'],
   ['인성', '인성'], ['교육활동침해', '교육활동침해,교권'], ['아동학대', '아동학대'], ['학교폭력', '학교폭력'],
   ['다문화교육', '다문화'], ['적극행정', '적극행정'], ['이해충돌방지', '이해충돌'],
@@ -66,6 +66,23 @@ function matchTopic(courses, topic) {
   return best;
 }
 
+// 연수명으로 필수연수 찾기. 꾸러미 주제와 달리 문장이므로, 세 글자 이하 낱말은 띄어 쓴 한 덩어리 안에서만 찾는다
+// ("개인 성장"을 "인성"으로, "방안 보고서"를 "안보"로 잘못 잇지 않게). 네 글자 이상은 띄어쓰기를 무시하고 찾는다.
 function matchCourseName(courses, courseName) {
-  return matchTopic(courses, courseName);
+  var raw = String(courseName === null || courseName === undefined ? '' : courseName).normalize('NFC');
+  var words = raw.split(/\s+/);
+  var joined = raw.replace(/\s+/g, '');
+  var best = '';
+  var bestLength = 1;
+  courses.forEach(function (course) {
+    course.keywords.forEach(function (rawKeyword) {
+      var keyword = rawKeyword.replace(/\s+/g, '');
+      if (keyword.length <= bestLength) return;
+      var hit = keyword.length >= 4
+        ? joined.indexOf(keyword) !== -1
+        : words.some(function (w) { return w.indexOf(keyword) !== -1; });
+      if (hit) { best = course.name; bestLength = keyword.length; }
+    });
+  });
+  return best;
 }

@@ -178,6 +178,7 @@ App.showAdmin = function () {
   App.render(App.shell('admin', [header, topError, loading]));
 
   Promise.all([App.api.call('admin.staff.list'), App.api.call('settings.get')]).then(function (results) {
+    if (!App.isCurrentPage('admin')) return; // 답이 오기 전에 다른 화면으로 옮겼다
     drawTable(results[0].staff);
     drawSettings(results[1]);
     App.render(App.shell('admin', [

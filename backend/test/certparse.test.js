@@ -71,3 +71,36 @@ test('normalizeTopic', () => {
   assert.strictEqual(core.normalizeTopic('4대폭력'), '4대폭력');
   assert.strictEqual(core.normalizeTopic(' 공직자 안보1 '), '공직자안보');
 });
+
+// ---- 최종 검토에서 나온 것 ----
+{
+  const { loadCore: load2 } = require('./helpers.js');
+  const c2 = load2();
+  const parse = (t) => JSON.parse(JSON.stringify(c2.parseCertificateText(t)));
+
+  test('낯선 양식에서도 연수명에 다른 항목·생년월일·주민번호가 딸려 오지 않는다', () => {
+    const r = parse('과 정 명 : 어떤 연수\n소 속 : 가상초등학교\n이 름 : 김하늘\n주민번호 900101-1234567\n1990.01.01.\n기 간 : 2026.05.01.~2026.05.10.');
+    assert.strictEqual(r.courseName, '어떤 연수');
+    const r2 = parse('과정명: 수업 나눔 직무연수\n900101-1234567\n90.01.01.\n김하늘');
+    assert.strictEqual(r2.courseName, '수업 나눔 직무연수');
+    const r3 = parse('과 정 명 : 긴 이름의 연수 과정\n둘째 줄\n셋째 줄은 연수명이 아니다\n넷째 줄');
+    assert.strictEqual(r3.courseName, '긴 이름의 연수 과정 둘째 줄');
+    const r4 = parse('과 정 명 : 생활지도 연수 90.01.01. 900101-1234567');
+    assert.strictEqual(r4.courseName, '생활지도 연수');
+  });
+  test('날짜의 띄어쓰기·구분 글자 변형을 읽는다', () => {
+    const want = { startDate: '2026-05-01', endDate: '2026-05-10' };
+    ['2026. 05. 01. ~ 2026. 05. 10.', '2026.5.1.~2026.5.10.', '2026.05.01.∼2026.05.10.', '2026.05.01～2026.05.10', '2026-05-01 ~ 2026-05-10', '2026/05/01 – 2026/05/10'].forEach((d) => {
+      const r = parse('과 정 명 : 가짜 연수\n연 수 기 간 : ' + d + '\n이 수 시 간 : 15시간');
+      assert.deepStrictEqual({ startDate: r.startDate, endDate: r.endDate }, want, d);
+    });
+    assert.strictEqual(parse('제 가상교연-2026-000001 호').startDate, '');
+  });
+  test('전각 쌍점과 띄어 쓴 이수번호를 읽는다', () => {
+    const r = parse('제 가상교연 - 2026 - 000003 호\n과 정 명 ： 가짜 연수\n이 수 시 간 ： 15시간\n성 명 ： 김하늘');
+    assert.strictEqual(r.certNo, '가상교연-2026-000003');
+    assert.strictEqual(r.courseName, '가짜 연수');
+    assert.strictEqual(r.minutes, 900);
+    assert.strictEqual(r.personName, '김하늘');
+  });
+}

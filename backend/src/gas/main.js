@@ -23,7 +23,8 @@ function doPost(e) {
     return jsonOut_(fail('SERVER', '지금 사용하는 사람이 많습니다. 잠시 뒤 다시 시도해 주세요.'));
   }
   try {
-    return jsonOut_(handle(request, makeSheetStore(SpreadsheetApp.getActiveSpreadsheet()), makeGasPlatform(), makeDriveFiles()));
+    // 드라이브에 저장하고 글자를 뽑는 동안에는 files가 잠금을 잠시 풀었다가 다시 잡는다.
+    return jsonOut_(handle(request, makeSheetStore(SpreadsheetApp.getActiveSpreadsheet()), makeGasPlatform(), makeDriveFiles(lock)));
   } finally {
     lock.releaseLock();
   }
@@ -50,11 +51,16 @@ function 설치_2_관리자만들기() {
 
 // 2단계 설치: 드라이브에 파일을 저장하고 글자를 뽑는 권한을 한 번 허용받는다. 확인용 파일은 바로 지운다.
 function 설치_3_드라이브권한() {
+  var CHECK = '취합함 설치 확인';
   var files = makeDriveFiles();
-  var id = files.save('설치확인', '설치확인.txt', 'text/plain', Utilities.base64Encode('취합함 설치 확인', Utilities.Charset.UTF_8));
+  var id = files.save('설치확인', '설치확인.txt', 'text/plain', Utilities.base64Encode(CHECK, Utilities.Charset.UTF_8));
+  var text = '';
   try {
-    files.extractText(id);
+    text = files.extractText(id);
   } finally {
     files.remove(id);
+  }
+  if (String(text).indexOf(CHECK) === -1) {
+    throw new Error('드라이브에 저장은 되지만 파일에서 글자를 읽지 못했습니다. 이 문구를 개발자에게 그대로 전해 주세요. ' + (files.lastError() || '(읽은 글자가 비어 있음)'));
   }
 }

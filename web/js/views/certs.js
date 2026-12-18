@@ -70,6 +70,7 @@ App.showCerts = function () {
     App.el('div', { class: 'field' }, [
       App.el('label', { for: 'cert-file', text: '이수증 파일 (PDF, JPG, PNG · 10MB까지)' }),
       fileInput,
+      App.el('p', { class: 'hint', text: '사진이나 스캔한 파일은 글자를 읽지 못할 수 있습니다. 그럴 때는 내용을 직접 적으면 됩니다.' }),
     ]),
     App.el('div', { class: 'row end' }, [uploadButton]),
   ]);
@@ -277,6 +278,7 @@ App.showCerts = function () {
   App.render(App.shell('certs', [header, topError, loading]));
 
   Promise.all([App.api.call('courses.list'), App.api.call('cert.list')]).then(function (results) {
+    if (!App.isCurrentPage('certs')) return; // 답이 오기 전에 다른 화면으로 옮겼다
     courses = results[0].courses;
     drawList(results[1].certs);
     App.render(App.shell('certs', [
@@ -290,7 +292,7 @@ App.showCerts = function () {
       ]),
     ]));
   }).catch(function (err) {
-    if (err.code === 'AUTH') return; // api가 이미 로그인 화면을 띄웠다
+    if (err.code === 'AUTH' || !App.isCurrentPage('certs')) return; // api가 이미 로그인 화면을 띄웠거나 다른 화면으로 옮겼다
     loading.remove();
     topError.set(err.message);
   });

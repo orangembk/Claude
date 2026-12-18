@@ -63,3 +63,19 @@ test('주제가 연수 이름과 똑같으면 찾는 낱말이 달라도 그 연
   assert.strictEqual(c.matchTopic(courses, '청렴 교육 2'), '청렴 교육');
   assert.strictEqual(c.matchTopic(courses, '부패방지1'), '청렴 교육');
 });
+
+test('연수명 맞추기: 짧은 낱말은 띄어쓰기를 넘어 맞추지 않는다', () => {
+  const { loadCore, makeMemStore } = require('./helpers.js');
+  const c = loadCore();
+  const courses = c.listCourses(makeMemStore({ 필수연수: JSON.parse(JSON.stringify(c.DEFAULT_COURSES)) }));
+  assert.strictEqual(c.matchCourseName(courses, '개인 성장을 위한 코칭'), '');
+  assert.strictEqual(c.matchCourseName(courses, '확인 성장 워크숍'), '');
+  assert.strictEqual(c.matchCourseName(courses, '수업 개선 방안 보고서 작성'), '');
+  assert.strictEqual(c.matchCourseName(courses, '인성교육 직무연수'), '인성');
+  assert.strictEqual(c.matchCourseName(courses, '학교 폭력 예방 및 대처'), '학교폭력');
+  assert.strictEqual(c.matchCourseName(courses, '학교폭력 예방 및 대처 역량 강화'), '학교폭력');
+  assert.strictEqual(c.matchCourseName(courses, '직장 내 장애인 인식개선 교육'), '장애인식');
+  assert.strictEqual(c.matchCourseName(courses, '장애인 학대 신고의무자 교육'), '장애인학대');
+  // 꾸러미 주제는 줄이 바뀌어 끊겨도 그대로 맞춘다
+  assert.strictEqual(c.matchTopic(courses, '공직자안\n보1'), '공직자안보');
+});

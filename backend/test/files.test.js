@@ -73,3 +73,38 @@ test('read·remove: 올린 내용을 돌려주고, 지우면 휴지통으로 간
   assert.strictEqual(files.remove('없는파일'), undefined);
   assert.strictEqual(files.remove(''), undefined);
 });
+
+test('잠금을 넘겨받으면 드라이브 일을 하는 동안 잠금을 풀고, 끝나면 다시 잡는다', () => {
+  const drive = makeFakeDrive();
+  const log = [];
+  let held = true;
+  const lock = { releaseLock: () => { held = false; log.push('풀기'); }, waitLock: () => { held = true; log.push('잡기'); } };
+  drive.onFetch = () => log.push(held ? '잠긴 채 요청' : '요청');
+  const files = loadCore(['files.js'], drive.globals).makeDriveFiles(lock);
+  const id = files.save('김하늘', 'a.pdf', 'application/pdf', b64('1'));
+  assert.deepStrictEqual(log, ['풀기', '잡기']);
+  files.extractText(id);
+  assert.deepStrictEqual(log, ['풀기', '잡기', '풀기', '요청', '요청', '잡기']);
+  assert.strictEqual(held, true);
+});
+test('잠금을 다시 잡지 못하면 사용자에게 알릴 오류를 던지고, 방금 저장한 파일은 치운다', () => {
+  const drive = makeFakeDrive();
+  let fail = false;
+  const lock = { releaseLock: () => {}, waitLock: () => { if (fail) throw new Error('timeout'); } };
+  const files = loadCore(['files.js'], drive.globals).makeDriveFiles(lock);
+  const id = files.save('김하늘', 'a.pdf', 'application/pdf', b64('1'));
+  fail = true;
+  assert.throws(() => files.extractText(id), (e) => e.userMessage === '지금 사용하는 사람이 많습니다. 잠시 뒤 다시 시도해 주세요.');
+  assert.throws(() => files.save('김하늘', 'b.pdf', 'application/pdf', b64('2')), (e) => /사용하는 사람이 많습니다/.test(e.userMessage));
+  assert.deepStrictEqual(drive.live().filter((n) => n.kind === 'file').map((n) => n.name), ['a.pdf']);
+});
+test('extractText: 실패한 까닭을 lastError에 남긴다', () => {
+  const { drive, files } = setup();
+  const id = files.save('김하늘', 'a.jpg', 'image/jpeg', b64('사진'));
+  drive.failCopy = true;
+  files.extractText(id);
+  assert.match(files.lastError(), /403/);
+  drive.failCopy = false;
+  files.extractText(id);
+  assert.strictEqual(files.lastError(), '');
+});

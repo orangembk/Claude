@@ -241,3 +241,13 @@ test('Cert 객체에 주인 아이디와 파일 id가 없다', () => {
   assert.ok(!JSON.stringify(cert).includes(s.rows()[0].파일 + '"'));
   assert.ok(!JSON.stringify(cert).includes('김하늘'));
 });
+test('글자 뽑기가 사용자에게 알릴 오류를 던지면 파일을 치우고 그대로 알린다', () => {
+  const s = setup();
+  const busy = Object.assign(new Error('busy'), { userMessage: '지금 사용하는 사람이 많습니다. 잠시 뒤 다시 시도해 주세요.' });
+  s.files.extractText = () => { throw busy; };
+  assert.throws(() => core.uploadCertificate(s.store, s.platform, s.files, kim, PDF), /busy/);
+  assert.strictEqual(s.rows().length, 0);
+  assert.strictEqual(Object.keys(s.files.items).length, 0);
+  const r = plain(core.handle({ action: 'nope' }, s.store, s.platform, s.files));
+  assert.strictEqual(r.error.code, 'UNKNOWN_ACTION');
+});

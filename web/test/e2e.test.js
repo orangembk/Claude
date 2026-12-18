@@ -684,3 +684,29 @@ test('좁은 화면(390px)에서 두 화면이 가로로 넘치지 않는다', a
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
   await context.close();
 });
+
+test('느린 뒷단에서 화면을 옮기면 늦게 온 답이 지금 화면을 덮지 않는다', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  await page.evaluate(() => {
+    const call = App.api.call;
+    App.api.call = (...args) => new Promise((resolve) => setTimeout(resolve, 300)).then(() => call(...args));
+  });
+  await page.getByRole('link', { name: '내 이수증' }).click();
+  await page.getByRole('link', { name: '관리 · 명단과 설정' }).click();
+  await page.getByRole('link', { name: '법정꾸러미 현황' }).click();
+  await page.getByRole('link', { name: '내 할 일' }).click();
+  await statusCard(page).locator('tr[data-course]').first().waitFor();
+  await page.waitForTimeout(500);
+  assert.strictEqual(await heading(page, '내 할 일').count(), 1);
+  assert.strictEqual(await heading(page, '내 이수증').count(), 0);
+  assert.strictEqual(await heading(page, '명단과 설정').count(), 0);
+  await context.close();
+});
+test('올리기 칸에 사진은 직접 적을 수 있다는 안내가 있다', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  await openCerts(page);
+  await page.getByText('사진이나 스캔한 파일은 글자를 읽지 못할 수 있습니다. 그럴 때는 내용을 직접 적으면 됩니다.').waitFor();
+  await context.close();
+});

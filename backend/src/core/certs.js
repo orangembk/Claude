@@ -80,6 +80,11 @@ function uploadCertificate(store, platform, files, user, payload) {
   try {
     text = files.extractText(fileId);
   } catch (e) {
+    // 사용자에게 알려야 하는 오류(예: 지금 붐빔)는 파일을 치우고 그대로 올린다. 그 밖의 실패는 "못 읽음"으로 넘긴다.
+    if (e && e.userMessage) {
+      files.remove(fileId);
+      throw e;
+    }
     text = '';
   }
   var parsed = parseCertificateText(typeof text === 'string' ? text : '');

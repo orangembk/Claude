@@ -53,3 +53,8 @@ App.message = function (title, body) {
     App.el('div', { class: 'card auth-card' }, [App.el('h1', { text: title }), App.el('p', { class: 'sub', text: body })]),
   ]));
 };
+
+// 지금 주소가 가리키는 화면인지. 느린 답이 뒤늦게 와서 다른 화면을 덮지 않게 화면들이 확인한다.
+App.isCurrentPage = function (key) {
+  return (location.hash.replace('#', '') || 'home') === key;
+};

@@ -70,7 +70,7 @@ test('빌드 결과에 2단계 함수가 있고 문법이 맞다', () => {
   for (const name of ['makeDriveFiles', '설치_3_드라이브권한', 'parseCertificateText', 'packageStatus']) {
     assert.match(source, new RegExp('^function ' + name + '\\(', 'm'), name);
   }
-  assert.match(source, /handle\(request, [^;]*makeDriveFiles\(\)\)/);
+  assert.match(source, /handle\(request, [^;]*makeDriveFiles\(lock\)\)/);
   assert.doesNotThrow(() => new Function(source));
 });
 test('빌드한 코드로 이수증을 올리면 드라이브와 시트에 남는다', () => {
@@ -92,6 +92,30 @@ test('빌드한 코드로 이수증을 올리면 드라이브와 시트에 남�
   assert.ok(drive.live().some((n) => drive.pathOf(n) === '취합함/이수증/김하늘/이수증.pdf'));
   assert.strictEqual(call('cert.confirm', token, up.data.cert).ok, true);
   assert.strictEqual(call('status.mine', token, { year: 2024 }).data.package.done, 15);
+});
+test('설치_3_드라이브권한: 글자를 못 읽으면 까닭과 함께 실패한다', () => {
+  const drive = makeFakeDrive();
+  const { ctx } = loadBuilt(makeFakeSpreadsheet({}), drive);
+  drive.failCopy = true;
+  assert.throws(() => ctx['설치_3_드라이브권한'](), /글자를 읽지 못했습니다[\s\S]*403/);
+  assert.deepStrictEqual(drive.live().filter((n) => n.kind === 'file'), []);
+});
+test('올리는 동안(드라이브 요청 중)에는 잠금을 풀어 다른 사람이 기다리지 않는다', () => {
+  const ss = makeFakeSpreadsheet({});
+  const drive = makeFakeDrive();
+  const { ctx } = loadBuilt(ss, drive);
+  ctx['설치_1_시트준비']();
+  ss.sheets.교직원.data.push(['김하늘', '교원', '교무부', '', '', '', '', 123, '', '', '', '']);
+  ctx['설치_2_관리자만들기']();
+  const call = (action, token, payload) => post(ctx, JSON.stringify({ action, token, payload }));
+  const token = call('login', undefined, { name: '김하늘', password: '0123' }).data.token;
+  call('changePassword', token, { currentPassword: '0123', newPassword: 'sae-bimil-99' });
+  const heldDuringFetch = [];
+  drive.onFetch = () => heldDuringFetch.push(ctx.isLockHeld());
+  const up = call('cert.upload', token, { fileName: 'a.pdf', mimeType: 'application/pdf', base64: 'AAAA' });
+  assert.strictEqual(up.ok, true);
+  assert.deepStrictEqual(heldDuringFetch, [false, false]);
+  assert.strictEqual(ctx.isLockHeld(), false);
 });
 test('설치_3_드라이브권한: 확인용 파일을 만들었다가 지운다', () => {
   const drive = makeFakeDrive();

@@ -191,17 +191,22 @@ function makeFakeDrive() {
     ScriptApp: { getOAuthToken: () => 'fake-token' },
     UrlFetchApp: { fetch: (url, options) => {
       drive.calls.push({ url, options });
+      if (drive.onFetch) drive.onFetch(url);
       const copy = /\/drive\/v3\/files\/([^/?]+)\/copy/.exec(url);
       if (copy) {
         if (drive.failCopy) return response(403, '{"error":{}}');
         const source = nodes[copy[1]];
         const body = JSON.parse(options.payload);
-        const doc = add({ kind: 'file', name: body.name, parent: source.parent, bytes: [], mimeType: body.mimeType });
+        const doc = add({ kind: 'file', name: body.name, parent: source.parent, bytes: [], mimeType: body.mimeType, copiedFrom: source.id });
         return response(200, JSON.stringify({ id: doc.id }));
       }
       if (/\/export\?/.test(url)) {
         if (drive.failExport) throw new Error('export 실패');
-        return response(200, '\uFEFF' + drive.ocrText);
+        const doc = nodes[/files\/([^/?]+)\/export/.exec(url)[1]];
+        const source = Object.values(nodes).find((n) => n.kind === 'file' && n.id === doc.copiedFrom);
+        // 글자 파일은 내용 그대로, 그 밖에는 정해 둔 글자를 돌려준다.
+        const text = source && source.mimeType === 'text/plain' ? Buffer.from(source.bytes).toString('utf8') : drive.ocrText;
+        return response(200, '\uFEFF' + text);
       }
       return response(404, '');
     } },
