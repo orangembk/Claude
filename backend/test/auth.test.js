@@ -125,3 +125,16 @@ test('logout: 토큰이 무효가 된다', () => {
   assert.strictEqual(core.logout(store, platform, token).ok, true);
   assert.strictEqual(core.resolveSession(store, platform, token), null);
 });
+test('login: 만료된 세션 줄을 치운다(탭을 닫고 떠난 사람의 줄이 쌓이지 않게)', () => {
+  const { store, platform } = setup();
+  core.login(store, platform, '김하늘', '0123');
+  core.login(store, platform, '박서연', '4821');
+  platform.setNow(after(12 * 60 - 1));
+  const kept = core.login(store, platform, '박서연', '4821');
+  assert.strictEqual(store.readAll('세션').length, 3);
+  platform.setNow(after(12 * 60 + 1));
+  core.login(store, platform, '김하늘', '0123');
+  // 처음 두 줄은 만료되어 사라지고, 11시간 59분에 만든 줄과 방금 만든 줄만 남는다.
+  assert.strictEqual(store.readAll('세션').length, 2);
+  assert.ok(core.resolveSession(store, platform, kept.data.token));
+});

@@ -26,6 +26,12 @@ function login(store, platform, name, password) {
   if (failCount_(row) !== 0) {
     store.update(TAB_STAFF, '아이디', row['아이디'], { '실패횟수': '0' });
   }
+  // 탭을 닫고 떠난 사람의 만료된 줄이 쌓이지 않게 로그인할 때마다 치운다.
+  var nowMs = platform.now().getTime();
+  store.readAll(TAB_SESSION).forEach(function (s) {
+    var until = new Date(s['만료']).getTime();
+    if (isNaN(until) || until <= nowMs) store.remove(TAB_SESSION, '토큰해시', s['토큰해시']);
+  });
   var token = platform.randomHex(32);
   var expires = new Date(platform.now().getTime() + SESSION_HOURS * 3600 * 1000);
   store.append(TAB_SESSION, {

@@ -241,3 +241,61 @@ test('좁은 화면에서 가로로 넘치지 않는다', async () => {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
   await context.close();
 });
+
+// ── 실제 뒷단 경로(데모 아님). 뒷단 주소는 가로채서 흉내 낸다. ──
+const ENDPOINT = 'https://backend.test/exec';
+async function openReal(reply) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  const seen = [];
+  await page.route('**/schools.json', (route) => route.fulfill({ json: { macheon: { name: '시험초등학교', endpoint: ENDPOINT } } }));
+  await page.route(ENDPOINT, (route) => {
+    const request = route.request();
+    seen.push({ method: request.method(), type: request.headers()['content-type'], body: JSON.parse(request.postData()) });
+    return reply(route, seen[seen.length - 1].body);
+  });
+  await page.goto(server.url + '/web/index.html?s=macheon');
+  return { page, context, seen };
+}
+test('실제 뒷단에는 사전 요청이 없는 text/plain POST로 보낸다', async () => {
+  const { page, context, seen } = await openReal((route) => route.fulfill({
+    headers: { 'Access-Control-Allow-Origin': '*' },
+    json: { ok: false, error: { code: 'BAD_LOGIN', message: '이름 또는 비밀번호가 맞지 않습니다.' } },
+  }));
+  await page.getByText('시험초등학교').waitFor();
+  await login(page, '김하늘', '0000');
+  await alertText(page).filter({ hasText: '이름 또는 비밀번호가 맞지 않습니다.' }).waitFor();
+  assert.strictEqual(seen.length, 1);
+  assert.strictEqual(seen[0].method, 'POST');
+  assert.match(seen[0].type, /^text\/plain/);
+  assert.deepStrictEqual(seen[0].body, { action: 'login', token: '', payload: { name: '김하늘', password: '0000' } });
+  await context.close();
+});
+test('뒷단이 JSON이 아닌 답(구글 로그인 화면 등)을 주면 배포 설정을 확인하라고 알린다', async () => {
+  const { page, context } = await openReal((route) => route.fulfill({
+    headers: { 'Access-Control-Allow-Origin': '*' }, contentType: 'text/html', body: '<html>Sign in</html>',
+  }));
+  await login(page, '김하늘', '0123');
+  await alertText(page).filter({ hasText: '뒷단이 올바른 답을 주지 않았습니다. 관리자에게 배포 설정(액세스: 모든 사용자)을 확인해 달라고 알려 주세요.' }).waitFor();
+  await context.close();
+});
+test('뒷단에 닿지 못하면 연결 안내가 보인다', async () => {
+  const { page, context } = await openReal((route) => route.abort());
+  await login(page, '김하늘', '0123');
+  await alertText(page).filter({ hasText: '서버에 연결하지 못했습니다.' }).waitFor();
+  await context.close();
+});
+test('내 컴퓨터가 아닌 주소에서는 ?s=demo로도 연습용 화면이 열리지 않는다', async () => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  await context.route('http://chwihap.test/**', async (route) => {
+    const u = new URL(route.request().url());
+    route.fulfill({ response: await route.fetch({ url: server.url + u.pathname + u.search }) });
+  });
+  await page.goto('http://chwihap.test/web/index.html?s=demo');
+  await page.getByText('주소의 학교 코드를 찾을 수 없습니다.').waitFor();
+  assert.strictEqual(await page.evaluate(() => typeof App.demo), 'undefined');
+  await context.close();
+});
