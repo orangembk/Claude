@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 
 const CORE_DIR = path.join(__dirname, '..', 'src', 'core');
 const GAS_DIR = path.join(__dirname, '..', 'src', 'gas');
-const CORE_FILES = ['util.js', 'password.js', 'accounts.js', 'auth.js', 'settings.js', 'certparse.js', 'courses.js', 'status.js', 'certs.js', 'targets.js', 'requests.js', 'survey.js', 'xlsx.js', 'template.js', 'bundle.js', 'filereq.js', 'tablereq.js', 'router.js'];
+const CORE_FILES = ['util.js', 'password.js', 'accounts.js', 'auth.js', 'settings.js', 'certparse.js', 'courses.js', 'status.js', 'certs.js', 'targets.js', 'requests.js', 'survey.js', 'xlsx.js', 'template.js', 'bundle.js', 'filereq.js', 'tablereq.js', 'notice.js', 'router.js'];
 
 function readExisting(dir, names) {
   return names
@@ -134,6 +134,11 @@ function makeMemFiles(textById) {
   return {
     items,
     setText: (text) => { nextText = text; },
+    // 시험용 hwpx: 'HWPX:' 뒤에 본문 XML을 적은 글자를 base64로 준다.
+    hwpxSections: (base64) => {
+      const raw = Buffer.from(String(base64), 'base64').toString('utf8');
+      return raw.startsWith('HWPX:') ? [raw.slice(5)] : null;
+    },
     failExtract: () => { failNext = true; },
     save: (ownerId, fileName, mimeType, base64) => {
       const id = 'f' + (++seq);
@@ -337,3 +342,18 @@ function makeFakeDrive() {
 }
 
 module.exports.makeFakeDrive = makeFakeDrive;
+
+// AI 연결 흉내. 키는 여기(비밀 보관함 흉내)에만 있고, 보낸 요청은 sent에 쌓인다.
+function makeMemAi() {
+  const ai = {
+    key: '',
+    sent: [],
+    reply: { code: 200, data: { stop_reason: 'end_turn', content: [{ type: 'text', text: '{}' }] } },
+    hasKey: () => ai.key !== '',
+    setKey: (key) => { ai.key = key; },
+    clearKey: () => { ai.key = ''; },
+    send: (body) => { ai.sent.push(JSON.parse(JSON.stringify(body))); return ai.reply; },
+  };
+  return ai;
+}
+module.exports.makeMemAi = makeMemAi;

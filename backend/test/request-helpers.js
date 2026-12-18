@@ -1,6 +1,6 @@
 // 요청 관련 시험이 함께 쓰는 준비물: 가짜 교직원 여섯 명, 로그인, 조사 만들기.
 const assert = require('node:assert');
-const { loadCore, makeMemStore, makePlatform, makeMemFiles } = require('./helpers.js');
+const { loadCore, makeMemStore, makePlatform, makeMemFiles, makeMemAi } = require('./helpers.js');
 const core = loadCore();
 const plain = (x) => JSON.parse(JSON.stringify(x));
 const person = (id, job, dept, grade, role, last4, admin) => ({ 아이디: id, 직종: job, 부서: dept, 학년: grade, 반: '', 교원구분: role, 관리자: admin ? 'TRUE' : '', 전화뒷자리: last4, 비밀번호: '', 상태: '', 첫로그인: '', 실패횟수: '', 잠긴때: '' });
@@ -11,6 +11,7 @@ const cert = (o) => Object.assign({ 번호: 'c' + (++seq), 아이디: '김하늘
 function setup() {
   const platform = makePlatform({ now: new Date('2026-12-18T03:00:00.000Z') });
   const files = makeMemFiles();
+  const ai = makeMemAi();
   const store = makeMemStore({
     교직원: [
       person('김하늘', '교원', '교무부', '3', '담임', '0123', true), person('박서연', '교원', '교무부', '', '비교과', '4821'),
@@ -20,7 +21,7 @@ function setup() {
     세션: [], 설정: [{ 항목: '학교이름', 값: '마천초등학교' }], 직종: [], 필수연수: plain(core.DEFAULT_COURSES), 이수증: [], 요청: [], 요청대상: [], 열람기록: [],
   });
   core.issueAccounts(store, platform);
-  const call = (action, token, payload) => plain(core.handle({ action, token, payload }, store, platform, files));
+  const call = (action, token, payload) => plain(core.handle({ action, token, payload }, store, platform, files, ai));
   const last4 = { 김하늘: '0123', 박서연: '4821', 이준호: '5550', 정다은: '0007', 오세훈: '3141', 한지우: '2718' };
   let tokens = {};
   const changed = {};
@@ -48,7 +49,7 @@ function setup() {
     store.append('이수증', row);
     return row;
   };
-  return { store, platform, files, call, as, make, addCert, goTo, SURVEY };
+  return { store, platform, files, ai, call, as, make, addCert, goTo, SURVEY };
 }
 
 module.exports = { core, plain, setup, cert, T2026 };

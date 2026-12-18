@@ -282,5 +282,21 @@ function makeDriveFiles(lock) {
         });
       });
     },
+
+    // hwpx(압축 파일)를 풀어 본문 XML(Contents/section0.xml, section1.xml …)을 차례대로 돌려준다. 풀지 못하면 null.
+    // 드라이브에는 아무것도 저장하지 않는다.
+    hwpxSections: function (base64) {
+      try {
+        var found = [];
+        Utilities.unzip(Utilities.newBlob(Utilities.base64Decode(base64), 'application/zip', '공문.zip')).forEach(function (blob) {
+          var m = /^Contents\/section(\d+)\.xml$/.exec(blob.getName());
+          if (m) found.push({ no: parseInt(m[1], 10), xml: blob.getDataAsString('UTF-8') });
+        });
+        found.sort(function (a, b) { return a.no - b.no; });
+        return found.map(function (f) { return f.xml; });
+      } catch (e) {
+        return null;
+      }
+    },
   };
 }

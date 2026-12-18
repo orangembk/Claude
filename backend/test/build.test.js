@@ -71,7 +71,7 @@ test('빌드 결과에 2단계 함수가 있고 문법이 맞다', () => {
   for (const name of ['makeDriveFiles', '설치_3_드라이브권한', 'parseCertificateText', 'packageStatus']) {
     assert.match(source, new RegExp('^function ' + name + '\\(', 'm'), name);
   }
-  assert.match(source, /handle\(request, [^;]*makeDriveFiles\(lock\)\)/);
+  assert.match(source, /handle\(request, [^;]*makeDriveFiles\(lock\), makeClaudeAi\(lock\)\)/);
   assert.doesNotThrow(() => new Function(source));
 });
 test('빌드한 코드로 이수증을 올리면 드라이브와 시트에 남는다', () => {

@@ -23,8 +23,8 @@ function doPost(e) {
     return jsonOut_(fail('SERVER', '지금 사용하는 사람이 많습니다. 잠시 뒤 다시 시도해 주세요.'));
   }
   try {
-    // 드라이브에 저장하고 글자를 뽑는 동안에는 files가 잠금을 잠시 풀었다가 다시 잡는다.
-    return jsonOut_(handle(request, makeSheetStore(SpreadsheetApp.getActiveSpreadsheet()), makeGasPlatform(), makeDriveFiles(lock)));
+    // 드라이브에 저장하고 글자를 뽑거나 AI의 답을 기다리는 동안에는 잠금을 잠시 풀었다가 다시 잡는다.
+    return jsonOut_(handle(request, makeSheetStore(SpreadsheetApp.getActiveSpreadsheet()), makeGasPlatform(), makeDriveFiles(lock), makeClaudeAi(lock)));
   } finally {
     lock.releaseLock();
   }

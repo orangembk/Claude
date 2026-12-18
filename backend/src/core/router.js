@@ -154,7 +154,27 @@ var ACTIONS = {
   },
   'request.options': {
     auth: true,
-    run: function (c) { return requestOptions(c.store, c.platform); },
+    run: function (c) {
+      var r = requestOptions(c.store, c.platform);
+      if (r.ok) r.data.noticeRead = !!(c.ai && c.ai.hasKey());
+      return r;
+    },
+  },
+  'notice.read': {
+    auth: true,
+    run: function (c) { return noticeRead(c.store, c.platform, c.files, c.ai, c.payload); },
+  },
+  'admin.ai.status': {
+    auth: true, admin: true,
+    run: function (c) { return aiStatus(c.store, c.ai); },
+  },
+  'admin.ai.save': {
+    auth: true, admin: true,
+    run: function (c) { return aiSave(c.store, c.ai, c.payload); },
+  },
+  'admin.ai.clear': {
+    auth: true, admin: true,
+    run: function (c) { return aiClear(c.store, c.ai); },
   },
   'request.preview': {
     auth: true,
@@ -286,7 +306,7 @@ function statusView_(c) {
   return { period: periodOf(yearStart, year), years: years };
 }
 
-function handle(request, store, platform, files) {
+function handle(request, store, platform, files, ai) {
   try {
     var req = request !== null && typeof request === 'object' ? request : {};
     var name = typeof req.action === 'string' ? req.action : '';
@@ -296,6 +316,7 @@ function handle(request, store, platform, files) {
       store: store,
       platform: platform,
       files: files,
+      ai: ai,
       token: req.token,
       payload: req.payload !== null && typeof req.payload === 'object' ? req.payload : {},
       user: null,
