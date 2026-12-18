@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 
 const CORE_DIR = path.join(__dirname, '..', 'src', 'core');
 const GAS_DIR = path.join(__dirname, '..', 'src', 'gas');
-const CORE_FILES = ['util.js', 'password.js', 'accounts.js', 'auth.js', 'settings.js', 'certparse.js', 'courses.js', 'status.js', 'certs.js', 'router.js'];
+const CORE_FILES = ['util.js', 'password.js', 'accounts.js', 'auth.js', 'settings.js', 'certparse.js', 'courses.js', 'status.js', 'certs.js', 'targets.js', 'requests.js', 'survey.js', 'xlsx.js', 'template.js', 'bundle.js', 'router.js'];
 
 function readExisting(dir, names) {
   return names
