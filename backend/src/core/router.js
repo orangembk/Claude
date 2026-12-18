@@ -29,7 +29,7 @@ var ACTIONS = {
   },
   'admin.staff.list': {
     auth: true, admin: true,
-    run: function (c) { return ok({ staff: listStaff(c.store) }); },
+    run: function (c) { return ok({ staff: listStaff(c.store, c.platform.now()) }); },
   },
   'admin.staff.issue': {
     auth: true, admin: true,

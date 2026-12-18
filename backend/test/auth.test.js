@@ -43,11 +43,54 @@ test('login: 없는 이름과 틀린 비밀번호는 같은 오류', () => {
 test('login: 5번 틀리면 잠기고 맞는 비밀번호도 안 된다', () => {
   const { store, platform } = setup();
   for (let i = 0; i < 4; i++) assert.strictEqual(core.login(store, platform, '김하늘', 'x').error.code, 'BAD_LOGIN');
-  assert.strictEqual(core.login(store, platform, '김하늘', 'x').error.code, 'LOCKED');
+  const locked = core.login(store, platform, '김하늘', 'x');
+  assert.strictEqual(locked.error.code, 'LOCKED');
+  assert.strictEqual(locked.error.message, '비밀번호를 5번 틀려 잠겼습니다. 5분 뒤에 다시 시도하거나 관리자에게 풀어 달라고 요청하세요.');
   assert.strictEqual(core.login(store, platform, '김하늘', '0123').error.code, 'LOCKED');
   assert.strictEqual(store.tabs.세션.length, 0);
   core.unlockAccount(store, '김하늘');
   assert.strictEqual(core.login(store, platform, '김하늘', '0123').ok, true);
+});
+test('login: 잠긴 뒤 5분이 지나면 저절로 풀린다', () => {
+  const { store, platform } = setup();
+  const t0 = platform.now().getTime();
+  for (let i = 0; i < 5; i++) core.login(store, platform, '김하늘', 'x');
+  assert.strictEqual(store.tabs.교직원[0].잠긴때, new Date(t0).toISOString());
+  platform.setNow(new Date(t0 + 5 * 60 * 1000 - 1));
+  assert.strictEqual(core.login(store, platform, '김하늘', '0123').error.code, 'LOCKED');
+  // 잠긴 동안의 시도는 잠금 시간을 늘리지 않는다
+  assert.strictEqual(store.tabs.교직원[0].잠긴때, new Date(t0).toISOString());
+  platform.setNow(new Date(t0 + 5 * 60 * 1000));
+  assert.strictEqual(core.login(store, platform, '김하늘', '0123').ok, true);
+  assert.strictEqual(store.tabs.교직원[0].실패횟수, '0');
+});
+test('login: 풀린 뒤 또 틀리면 처음부터 다시 센다', () => {
+  const { store, platform } = setup();
+  const t0 = platform.now().getTime();
+  for (let i = 0; i < 5; i++) core.login(store, platform, '김하늘', 'x');
+  platform.setNow(new Date(t0 + 6 * 60 * 1000));
+  assert.strictEqual(core.login(store, platform, '김하늘', 'x').error.code, 'BAD_LOGIN');
+  assert.strictEqual(store.tabs.교직원[0].실패횟수, '1');
+  for (let i = 0; i < 3; i++) assert.strictEqual(core.login(store, platform, '김하늘', 'x').error.code, 'BAD_LOGIN');
+  assert.strictEqual(core.login(store, platform, '김하늘', 'x').error.code, 'LOCKED');
+  assert.strictEqual(store.tabs.교직원[0].잠긴때, new Date(t0 + 6 * 60 * 1000).toISOString());
+});
+test('login: 잠긴 때가 적혀 있지 않은 옛 잠금은 지금부터 5분으로 센다', () => {
+  const { store, platform } = setup();
+  const t0 = platform.now().getTime();
+  store.update('교직원', '아이디', '김하늘', { 실패횟수: '5' });
+  assert.strictEqual(core.login(store, platform, '김하늘', '0123').error.code, 'LOCKED');
+  platform.setNow(new Date(t0 + 5 * 60 * 1000));
+  assert.strictEqual(core.login(store, platform, '김하늘', '0123').ok, true);
+});
+test('명단의 잠김 표시도 5분이 지나면 사라진다', () => {
+  const { store, platform } = setup();
+  const t0 = platform.now().getTime();
+  for (let i = 0; i < 5; i++) core.login(store, platform, '김하늘', 'x');
+  const statusOf = () => core.listStaff(store, platform.now()).find((p) => p.id === '김하늘').status;
+  assert.strictEqual(statusOf(), '잠김');
+  platform.setNow(new Date(t0 + 5 * 60 * 1000));
+  assert.notStrictEqual(statusOf(), '잠김');
 });
 test('login: 성공하면 실패횟수가 0으로 돌아간다', () => {
   const { store, platform } = setup();

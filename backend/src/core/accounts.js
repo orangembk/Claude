@@ -1,6 +1,7 @@
 // 교직원 명단과 계정 관리. 저장은 Store 인터페이스로만 한다.
 
 var MAX_FAILS = 5;
+var LOCK_MINUTES = 5;
 var TAB_STAFF = '교직원';
 var TAB_SESSION = '세션';
 
@@ -23,6 +24,15 @@ function failCount_(row) {
   return n > 0 ? n : 0;
 }
 
+// 5번 틀려 잠긴 계정은 LOCK_MINUTES분 뒤 저절로 풀린다.
+// 'locked': 지금 잠겨 있음, 'stale': 잠겼지만 잠긴 때가 적혀 있지 않음(옛 자료), 'expired': 시간이 지나 풀림, 'open': 잠기지 않음.
+function lockState_(row, now) {
+  if (failCount_(row) < MAX_FAILS) return 'open';
+  var at = new Date(row['잠긴때'] || '').getTime();
+  if (isNaN(at)) return 'stale';
+  return now.getTime() - at < LOCK_MINUTES * 60 * 1000 ? 'locked' : 'expired';
+}
+
 function isIssued_(row) {
   return row['상태'] === '사용' || row['상태'] === '중지';
 }
@@ -40,19 +50,20 @@ function toUser(row) {
   };
 }
 
-function staffStatus_(row) {
+function staffStatus_(row, now) {
   if (row['상태'] === '중지') return '사용 중지';
   if (row['상태'] !== '사용') return '미발급';
-  if (failCount_(row) >= MAX_FAILS) return '잠김';
+  if (failCount_(row) >= MAX_FAILS && (!now || lockState_(row, now) !== 'expired')) return '잠김';
   return toBool(row['첫로그인']) ? '첫 로그인 전' : '사용 중';
 }
 
-function listStaff(store) {
+// now를 주면 5분이 지난 잠금은 잠김으로 보이지 않는다.
+function listStaff(store, now) {
   return staffRows_(store).map(function (row) {
     var u = toUser(row);
     return {
       id: u.id, jobType: u.jobType, dept: u.dept, grade: u.grade, klass: u.klass,
-      role: u.role, isAdmin: u.isAdmin, status: staffStatus_(row),
+      role: u.role, isAdmin: u.isAdmin, status: staffStatus_(row, now),
     };
   });
 }

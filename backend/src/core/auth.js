@@ -15,11 +15,21 @@ function login(store, platform, name, password) {
   var row = findStaff(store, name);
   // 없는 이름·미발급·중지 계정은 틀린 비밀번호와 구별되지 않게 같은 오류를 낸다.
   if (!row || row['상태'] !== '사용') return fail('BAD_LOGIN');
-  if (failCount_(row) >= MAX_FAILS) return fail('LOCKED');
+  var now = platform.now();
+  var lock = lockState_(row, now);
+  if (lock === 'locked') return fail('LOCKED');
+  if (lock === 'stale') {
+    // 잠긴 때가 없는 옛 잠금: 지금부터 5분으로 센다.
+    store.update(TAB_STAFF, '아이디', row['아이디'], { '잠긴때': now.toISOString() });
+    return fail('LOCKED');
+  }
+  var before = lock === 'expired' ? 0 : failCount_(row); // 시간이 지나 풀렸으면 처음부터 다시 센다
 
   if (!verifyPassword(platform, String(password === null || password === undefined ? '' : password), row['비밀번호'])) {
-    var fails = failCount_(row) + 1;
-    store.update(TAB_STAFF, '아이디', row['아이디'], { '실패횟수': String(fails) });
+    var fails = before + 1;
+    var patch = { '실패횟수': String(fails) };
+    if (fails >= MAX_FAILS) patch['잠긴때'] = now.toISOString();
+    store.update(TAB_STAFF, '아이디', row['아이디'], patch);
     return fail(fails >= MAX_FAILS ? 'LOCKED' : 'BAD_LOGIN');
   }
 

@@ -4,7 +4,7 @@ const { loadCore, makePlatform, makeFakeSpreadsheet } = require('./helpers.js');
 const core = loadCore(['sheets.js']);
 const platform = makePlatform({});
 const plain = (x) => JSON.parse(JSON.stringify(x));
-const STAFF = ['아이디','직종','부서','학년','반','교원구분','관리자','전화뒷자리','비밀번호','상태','첫로그인','실패횟수'];
+const STAFF = ['아이디','직종','부서','학년','반','교원구분','관리자','전화뒷자리','비밀번호','상태','첫로그인','실패횟수','잠긴때'];
 
 test('readAll: 칸 순서가 섞여도 머리글 이름으로 읽는다', () => {
   const header = ['상태', '메모', '아이디', ...STAFF.filter((h) => h !== '상태' && h !== '아이디')];

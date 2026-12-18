@@ -10,7 +10,7 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
 test('설치 안내에 필요한 이름과 값이 모두 있다', () => {
   const guide = read('docs/install.md');
-  ['설치_1_시트준비', '설치_2_관리자만들기', '모든 사용자', 'schools.json', '?s=macheon', 'v1$', '관리자 본인이 잠기면', '목록에 없으면'].forEach((word) => {
+  ['설치_1_시트준비', '설치_2_관리자만들기', '모든 사용자', 'schools.json', '?s=macheon', 'v1$', '관리자 본인이 잠기면', '목록에 없으면', '5분'].forEach((word) => {
     assert.ok(guide.includes(word), word + ' 이(가) 설치 안내에 없습니다');
   });
 });

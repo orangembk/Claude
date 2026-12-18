@@ -1,7 +1,7 @@
 // Store 구현: 구글 스프레드시트. 1행의 머리글 이름으로 읽고 쓴다(칸 순서에 의존하지 않음).
 
 var SCHEMA = {
-  '교직원': ['아이디', '직종', '부서', '학년', '반', '교원구분', '관리자', '전화뒷자리', '비밀번호', '상태', '첫로그인', '실패횟수'],
+  '교직원': ['아이디', '직종', '부서', '학년', '반', '교원구분', '관리자', '전화뒷자리', '비밀번호', '상태', '첫로그인', '실패횟수', '잠긴때'],
   '세션': ['토큰해시', '아이디', '만료'],
   '설정': ['항목', '값'],
   '직종': ['이름'],
@@ -47,7 +47,7 @@ function readTable_(spreadsheet, tabName) {
   var headers = values[0].map(function (h) { return fromCell_(h).trim(); });
   (SCHEMA[tabName] || []).forEach(function (required) {
     if (headers.indexOf(required) === -1) {
-      throw sheetError_('"' + tabName + '" 탭에 "' + required + '" 칸이 없습니다. 머리글을 확인해 주세요.');
+      throw sheetError_('"' + tabName + '" 탭에 "' + required + '" 칸이 없습니다. 설치_1_시트준비를 다시 실행하거나 머리글을 확인해 주세요.');
     }
   });
   return { sheet: sheet, headers: headers, rows: values.slice(1) };

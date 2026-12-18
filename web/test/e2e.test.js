@@ -66,7 +66,7 @@ test('5번 틀리면 잠긴다', async () => {
     await login(page, '한지우', 'x' + i);
     await alertText(page).waitFor();
   }
-  await alertText(page).filter({ hasText: '비밀번호를 5번 틀려 잠겼습니다. 관리자에게 풀어 달라고 요청하세요.' }).waitFor();
+  await alertText(page).filter({ hasText: '비밀번호를 5번 틀려 잠겼습니다. 5분 뒤에 다시 시도하거나 관리자에게 풀어 달라고 요청하세요.' }).waitFor();
   await context.close();
 });
 test('새로고침해도 로그인이 유지된다', async () => {
