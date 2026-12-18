@@ -1,0 +1,33 @@
+# 화면(web 폴더)을 깃허브 페이지로 올린다. 뒷단(앱스 스크립트)은 docs/install.md를 따라 따로 설치한다.
+name: 화면 배포
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 시험·연습용 파일은 올리지 않는다
+        run: rm -rf web/test web/js/demo-backend.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: deployment
+        uses: actions/deploy-pages@v4
