@@ -968,3 +968,98 @@ test('좁은 화면(390px)에서 요청 결과가 가로로 넘치지 않는다'
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
   await context.close();
 });
+
+// ── 서식에 채워 받기, 이수증 묶음 ──
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const sheetFile = (text, name) => ({ name: name || '서식.xlsx', mimeType: XLSX_TYPE, buffer: Buffer.from(text) });
+const templateCard = (page) => page.getByRole('region', { name: '서식에 채워 받기' });
+const bundleCard = (page) => page.getByRole('region', { name: '이수증 묶음 받기' });
+async function readTemplate(page, file) {
+  await templateCard(page).getByLabel('엑셀 서식 파일').setInputFiles(file);
+  await templateCard(page).getByRole('button', { name: '서식 읽기' }).click();
+}
+const chosenText = (select) => select.locator('option:checked').textContent();
+async function surveyWithCert(page, opts) {
+  await enter(page, '김하늘', '0123');
+  await uploadAndSave(page, thisYear(CERT.SCRAMBLED_2025, 2025));
+  await logout(page);
+  await enter(page, '박서연', '4821');
+  await makeSurvey(page, opts);
+}
+test('서식을 올리면 칸을 추측하고 채워서 돌려준다', async () => {
+  const { page, context, errors } = await open();
+  await surveyWithCert(page);
+  const date = (await resultRow(page, '김하늘').locator('td').nth(3).textContent()).trim();
+  assert.match(date, /^\d{4}-\d{2}-\d{2}$/);
+  await readTemplate(page, sheetFile('연번\t성명\t이수일자'));
+  const card = templateCard(page);
+  await card.getByText('머리글은 1번째 줄입니다.').waitFor();
+  assert.strictEqual(await chosenText(card.getByLabel('이름', { exact: true })), '성명');
+  assert.strictEqual(await chosenText(card.getByLabel('이수일', { exact: true })), '이수일자');
+  assert.strictEqual(await chosenText(card.getByLabel('직종', { exact: true })), '연결 안 함');
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    card.getByRole('button', { name: '채워서 받기' }).click(),
+  ]);
+  assert.strictEqual(download.suggestedFilename(), '아동학대 예방교육 이수 확인_서식.xlsx');
+  assert.ok(fs.readFileSync(await download.path(), 'utf8').includes('김하늘\t' + date));
+  await card.getByRole('status').filter({ hasText: /\d+명을 채웠습니다\./ }).waitFor();
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('이름이 적힌 서식은 같은 이름 줄에만 채우고 없는 사람을 알려 준다', async () => {
+  const { page, context } = await open();
+  await surveyWithCert(page);
+  await readTemplate(page, sheetFile('성명\t이수일자\n김하늘\t\n이준호\t'));
+  const card = templateCard(page);
+  await card.getByText('서식에 이름이 2명 적혀 있습니다. 이름이 같은 줄에만 채웁니다.').waitFor();
+  await Promise.all([page.waitForEvent('download'), card.getByRole('button', { name: '채워서 받기' }).click()]);
+  await card.getByRole('status').filter({ hasText: '서식에 없는 사람: 박서연, 정다은' }).waitFor();
+  await context.close();
+});
+test('이름 칸을 고르지 않으면 안내가 보인다', async () => {
+  const { page, context } = await open();
+  await enter(page, '박서연', '4821');
+  await makeSurvey(page);
+  await readTemplate(page, sheetFile('성명\t이수일자'));
+  const card = templateCard(page);
+  await card.getByLabel('이름', { exact: true }).selectOption('');
+  await card.getByRole('button', { name: '채워서 받기' }).click();
+  await card.getByRole('alert').filter({ hasText: '이름을 적을 칸을 골라 주세요.' }).waitFor();
+  await context.close();
+});
+test('엑셀이 아닌 서식은 올릴 수 없다', async () => {
+  const { page, context } = await open();
+  await enter(page, '박서연', '4821');
+  await makeSurvey(page);
+  await readTemplate(page, sheetFile('성명\t이수일자', '서식.hwp'));
+  await templateCard(page).getByRole('alert').filter({ hasText: '엑셀(.xlsx) 파일만 올릴 수 있습니다.' }).waitFor();
+  assert.strictEqual(await templateCard(page).getByRole('button', { name: '채워서 받기' }).count(), 0);
+  await context.close();
+});
+test('사본을 켠 요청에서 이수증 묶음을 받는다', async () => {
+  const { page, context, errors } = await open();
+  await surveyWithCert(page, { reason: '교육청 제출 공문 첨부' });
+  const card = bundleCard(page);
+  await card.getByText('교육청 제출 공문 첨부').waitFor();
+  await card.getByText('받을 때마다 기록이 남고, 이수증 주인이 그 기록을 봅니다.').waitFor();
+  await card.getByRole('button', { name: '받을 파일 보기' }).click();
+  await card.getByRole('listitem').filter({ hasText: '김하늘' }).waitFor();
+  assert.strictEqual(await card.getByRole('listitem').count(), 1);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    card.getByRole('button', { name: '묶음 1 받기 (1개)' }).click(),
+  ]);
+  assert.strictEqual(download.suggestedFilename(), '아동학대 예방교육 이수 확인_이수증.zip');
+  assert.strictEqual(fs.readFileSync(await download.path()).subarray(0, 2).toString(), 'PK');
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('사본을 켜지 않은 요청에는 묶음 카드가 없다', async () => {
+  const { page, context } = await open();
+  await enter(page, '박서연', '4821');
+  await makeSurvey(page);
+  await templateCard(page).waitFor();
+  assert.strictEqual(await bundleCard(page).count(), 0);
+  await context.close();
+});

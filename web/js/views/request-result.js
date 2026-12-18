@@ -146,7 +146,9 @@ App.showRequestResult = function (id) {
       App.el('p', { class: 'summary', role: 'status', text: '이수 ' + data.summary.done + '명 / 대상 ' + data.summary.total + '명' }),
       table,
       App.el('p', { class: 'hint', text: '본인이 올려 확인한 이수증으로 지금 계산한 결과입니다. 이수증을 새로 올리면 바로 바뀝니다.' }),
-    ].forEach(function (node) { body.appendChild(node); });
+      App.templateCard(id),
+      request.copies ? App.bundleCard(request) : null,
+    ].forEach(function (node) { if (node) body.appendChild(node); });
   }
 
   function load() {
