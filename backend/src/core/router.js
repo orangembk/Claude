@@ -174,7 +174,7 @@ var ACTIONS = {
   },
   'request.setTargets': {
     auth: true,
-    run: function (c) { return setRequestTargets(c.store, c.platform, c.user, c.payload); },
+    run: function (c) { return setRequestTargets(c.store, c.platform, c.user, c.payload, c.files); },
   },
   'request.close': {
     auth: true,
@@ -186,11 +186,11 @@ var ACTIONS = {
   },
   'request.result': {
     auth: true,
-    run: function (c) { return requestResult(c.store, c.platform, c.user, c.payload.id); },
+    run: function (c) { return requestResult(c.store, c.platform, c.user, c.payload.id, c.files); },
   },
   'request.inbox': {
     auth: true,
-    run: function (c) { return requestInbox(c.store, c.platform, c.user); },
+    run: function (c) { return requestInbox(c.store, c.platform, c.user, c.files); },
   },
   'request.excel': {
     auth: true,
@@ -211,6 +211,22 @@ var ACTIONS = {
   'request.bundle.get': {
     auth: true,
     run: function (c) { return bundleGet(c.store, c.platform, c.files, c.user, c.payload); },
+  },
+  'request.table.get': {
+    auth: true,
+    run: function (c) { return tableGet(c.store, c.platform, c.files, c.user, c.payload.id); },
+  },
+  'request.table.save': {
+    auth: true,
+    run: function (c) { return tableSave(c.store, c.platform, c.files, c.user, c.payload); },
+  },
+  'request.table.submit': {
+    auth: true,
+    run: function (c) { return tableSubmit(c.store, c.platform, c.files, c.user, c.payload.id); },
+  },
+  'request.table.excel': {
+    auth: true,
+    run: function (c) { return tableExcel(c.store, c.platform, c.files, c.user, c.payload.id); },
   },
   'request.file.submit': {
     auth: true,

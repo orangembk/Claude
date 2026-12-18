@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 
 const CORE_DIR = path.join(__dirname, '..', 'src', 'core');
 const GAS_DIR = path.join(__dirname, '..', 'src', 'gas');
-const CORE_FILES = ['util.js', 'password.js', 'accounts.js', 'auth.js', 'settings.js', 'certparse.js', 'courses.js', 'status.js', 'certs.js', 'targets.js', 'requests.js', 'survey.js', 'xlsx.js', 'template.js', 'bundle.js', 'filereq.js', 'router.js'];
+const CORE_FILES = ['util.js', 'password.js', 'accounts.js', 'auth.js', 'settings.js', 'certparse.js', 'courses.js', 'status.js', 'certs.js', 'targets.js', 'requests.js', 'survey.js', 'xlsx.js', 'template.js', 'bundle.js', 'filereq.js', 'tablereq.js', 'router.js'];
 
 function readExisting(dir, names) {
   return names
@@ -126,6 +126,7 @@ module.exports.makeFakeSpreadsheet = makeFakeSpreadsheet;
 // 메모리 Files 구현. extractText는 setText로 정해 둔 글자를 돌려준다.
 function makeMemFiles(textById) {
   const items = {};
+  const tables = {};
   const texts = Object.assign({}, textById || {});
   let nextText = '';
   let failNext = false;
@@ -152,7 +153,17 @@ function makeMemFiles(textById) {
       const it = items[fileId];
       return it ? { fileName: it.fileName, mimeType: it.mimeType, base64: it.base64 } : null;
     },
-    remove: (fileId) => { delete items[fileId]; },
+    remove: (fileId) => { delete items[fileId]; delete tables[fileId]; },
+    // 표 입력 취합의 스프레드시트 흉내. tables: id -> {folder, name, rows}
+    tables,
+    tableCreate: (parts, name, rows) => {
+      const id = 't' + (++seq);
+      tables[id] = { folder: Array.from(parts).join('/'), name, rows: Array.from(rows, (r) => Array.from(r, String)) };
+      return id;
+    },
+    tableRows: (id) => (tables[id] ? tables[id].rows.map((r) => r.slice()) : null),
+    tableSetRows: (id, changes) => { changes.forEach((c) => { tables[id].rows[c.index] = Array.from(c.values, String); }); },
+    tableAppend: (id, rows) => { rows.forEach((r) => tables[id].rows.push(Array.from(r, String))); },
     // 아래 넷은 실제로는 구글이 하는 일. 가짜 엑셀은 탭과 줄바꿈으로 나눈 글자다.
     size: (fileId) => (items[fileId] ? Buffer.from(items[fileId].base64, 'base64').length : -1),
     zip: (entries) => {
@@ -206,10 +217,28 @@ function makeFakeDrive() {
     getMimeType: () => n.mimeType,
     isTrashed: () => n.trashed,
     setTrashed: (v) => { n.trashed = v; },
+    moveTo: (folder) => { n.parent = folder.getId(); },
     getSize: () => n.bytes.length,
     getBlob: () => ({ name: n.name, getBytes: () => n.bytes, setName(name) { this.name = name; return this; } }),
   });
   const root = add({ kind: 'folder', name: '내 드라이브', parent: null });
+  // 실제 시트처럼: 작은따옴표로 시작하는 글자는 따옴표를 뺀 글자로 들어간다.
+  const gridSheet = (n) => ({
+    getLastRow: () => n.grid.length,
+    getDataRange: () => ({ getDisplayValues: () => n.grid.map((r) => r.slice()) }),
+    getRange: (row, col, rows, cols) => {
+      let format = '';
+      return { setNumberFormat(f) { format = f; return this; }, setValues(values) {
+        if (values.length !== rows || values.some((r) => r.length !== cols)) throw new Error('범위와 값의 크기가 다름');
+        values.forEach((r, i) => {
+          while (n.grid.length < row + i) n.grid.push([]);
+          r.forEach((v, k) => { n.grid[row - 1 + i][col - 1 + k] = String(v).charAt(0) === "'" ? String(v).slice(1) : String(v); });
+          n.formats.push(format);
+        });
+        return this;
+      } };
+    },
+  });
   const get = (id, kind) => {
     const n = nodes[id];
     if (!n || n.kind !== kind) throw new Error('찾을 수 없음: ' + id);
@@ -225,8 +254,14 @@ function makeFakeDrive() {
     ScriptApp: { getOAuthToken: () => 'fake-token' },
     SpreadsheetApp: {
       flush: () => { drive.flushed++; },
+      // 새 스프레드시트는 내 드라이브 맨 위에 생긴다. grid에 칸 값을, formats에 적을 때 쓴 서식을 둔다.
+      create: (name) => {
+        const n = add({ kind: 'file', name, parent: root.id, bytes: [], mimeType: 'application/vnd.google-apps.spreadsheet', grid: [], formats: [] });
+        return { getId: () => n.id, getSheets: () => [gridSheet(n)] };
+      },
       openById: (id) => {
         const n = nodes[id];
+        if (n && n.grid) return { getSheets: () => [gridSheet(n)] };
         if (drive.failOpen || !n || n.mimeType !== 'application/vnd.google-apps.spreadsheet') throw new Error('열 수 없음');
         return { getSheets: () => [{
           getDataRange: () => ({ getDisplayValues: () => {

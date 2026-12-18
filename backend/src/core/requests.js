@@ -48,6 +48,7 @@ function toRequest(row, targetCount) {
     var setup = fileSetupOf_(row);
     out.file = { max: setup.max, formName: setup.form ? setup.form.fileName : '' };
   }
+  if (out.kind === '표') out.table = publicTableSetup_(tableSetupOf_(row));
   return out;
 }
 
@@ -120,7 +121,7 @@ function cleanSurvey_(store, raw) {
 
 function createRequest(store, platform, user, payload, files) {
   var kind = payload.kind;
-  if (kind !== '연수' && kind !== '파일') return fail('INVALID', '아직 준비 중인 종류입니다.');
+  if (kind !== '연수' && kind !== '파일' && kind !== '표') return fail('INVALID', '아직 준비 중인 종류입니다.');
   var title = text_(payload.title, 101);
   if (title === '' || title.length > 100) return fail('INVALID', '제목을 100자 안으로 적어 주세요.');
   var notice = String(payload.notice === null || payload.notice === undefined ? '' : payload.notice).normalize('NFC').trim();
@@ -132,8 +133,12 @@ function createRequest(store, platform, user, payload, files) {
   var copies = kind === '연수' && payload.copies === true;
   var reason = copies ? text_(payload.reason, 201) : '';
   if (copies && (reason.length < 5 || reason.length > 200)) return fail('INVALID', '이수증 사본을 받으려면 사유를 5자 이상 200자 이하로 적어 주세요.');
-  var cond = cleanCond(payload.cond);
-  var ids = resolveTargets(listStaff(store, platform.now()), cond);
+  var staff = listStaff(store, platform.now());
+  var table = kind === '표' ? cleanTable_(payload.table, staff) : null;
+  if (table && table.error) return fail('INVALID', table.error);
+  // 미리 넣은 줄을 채우는 표는 줄의 담당자가 곧 대상이다.
+  var cond = table && table.rows ? cleanCond({ jobTypes: ['\u0000'], add: tableOwners_(table.rows) }) : cleanCond(payload.cond);
+  var ids = resolveTargets(staff, cond);
   if (ids.length === 0) return fail('INVALID', NO_TARGETS_);
 
   var requestId = platform.randomHex(6);
@@ -143,6 +148,7 @@ function createRequest(store, platform, user, payload, files) {
     setup = prepareFileRequest_(files, requestId, title, payload.file);
     if (setup.error) return fail('INVALID', setup.error);
   }
+  if (kind === '표') setup = prepareTableRequest_(files, requestId, title, table, ids);
   var row = {
     '번호': requestId, '종류': kind, '제목': title, '안내': notice, '만든이': user.id,
     '만든때': platform.now().toISOString(), '기한': due, '대상조건': JSON.stringify(cond), '설정': JSON.stringify(setup.value),
@@ -171,15 +177,17 @@ function getRequest(store, user, id) {
   return ok({ request: toRequest(row, ids.length), targets: ids });
 }
 
-function setRequestTargets(store, platform, user, payload) {
+function setRequestTargets(store, platform, user, payload, files) {
   var row = findRequest_(store, user, payload.id);
   if (!row) return fail('NOT_FOUND', REQUEST_NOT_FOUND_);
   if (row['상태'] === '마감') return fail('INVALID', '마감한 요청은 고칠 수 없습니다.');
+  if (row['종류'] === '표' && tableSetupOf_(row).mode === '미리') return fail('INVALID', '미리 넣은 줄을 채우는 요청은 대상을 고칠 수 없습니다. 삭제하고 다시 만들어 주세요.');
   // 지금 쓸 수 있는 사람만, 명단 순서로.
   var ids = resolveTargets(listStaff(store, platform.now()), cleanCond({ jobTypes: ['\u0000'], add: payload.ids }));
   if (ids.length === 0) return fail('INVALID', NO_TARGETS_);
   store.remove(TAB_TARGETS, '요청', row['번호']);
   appendRows_(store, TAB_TARGETS, ids.map(function (id) { return { '요청': row['번호'], '아이디': id, '상태': '', '제출때': '' }; }));
+  if (row['종류'] === '표') addTableTargets_(files, row, ids);
   return ok({ request: toRequest(row, ids.length) });
 }
 
@@ -195,6 +203,7 @@ function deleteRequest(store, user, id, files) {
   var row = findRequest_(store, user, id);
   if (!row) return fail('NOT_FOUND', REQUEST_NOT_FOUND_);
   if (row['종류'] === '파일') removeFileRequestData_(store, files, row);
+  if (row['종류'] === '표') removeTableRequestData_(files, row);
   store.remove(TAB_TARGETS, '요청', row['번호']);
   store.remove(TAB_REQUESTS, '번호', row['번호']);
   return ok({});

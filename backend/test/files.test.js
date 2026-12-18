@@ -194,3 +194,25 @@ test('saveIn: 넘겨받은 경로의 폴더에 저장하고, 경로의 빗금은
   assert.strictEqual(drive.nodes[id].parent, drive.nodes[id2].parent);
   assert.strictEqual(Buffer.from(drive.nodes[id].bytes).toString(), '내용');
 });
+
+test('tableCreate: 요청 폴더에 스프레드시트를 만들고 줄을 글자 그대로 적는다', () => {
+  const { drive, files } = setup();
+  const id = files.tableCreate(['취합함', '요청', 'ab12_조사'], '조사', [['담당', '상태', '고친때', '비고'], ['김하늘', '', '', '=1+1']]);
+  assert.strictEqual(drive.pathOf(drive.nodes[id]), '취합함/요청/ab12_조사/조사');
+  assert.deepStrictEqual(files.tableRows(id), [['담당', '상태', '고친때', '비고'], ['김하늘', '', '', '=1+1']]);
+  assert.strictEqual(drive.nodes[id].formats.every((f) => f === '@'), true);
+});
+test('tableSetRows, tableAppend: 줄을 바꾸고 더한다', () => {
+  const { files } = setup();
+  const id = files.tableCreate(['취합함', '요청', 'x'], '조사', [['담당', '상태', '고친때', '비고'], ['김하늘', '', '', '']]);
+  files.tableSetRows(id, [{ index: 1, values: ['김하늘', '제출함', '2026-12-18', "'따옴표"] }]);
+  files.tableAppend(id, [['박서연', '', '', '']]);
+  assert.deepStrictEqual(files.tableRows(id), [['담당', '상태', '고친때', '비고'], ['김하늘', '제출함', '2026-12-18', "'따옴표"], ['박서연', '', '', '']]);
+});
+test('tableRows: 휴지통에 간 시트는 null, remove로 휴지통에 보낸다', () => {
+  const { files } = setup();
+  const id = files.tableCreate(['취합함', '요청', 'x'], '조사', [['담당', '상태', '고친때', '비고']]);
+  files.remove(id);
+  assert.strictEqual(files.tableRows(id), null);
+  assert.strictEqual(files.tableRows('없는것'), null);
+});

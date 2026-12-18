@@ -72,6 +72,14 @@ function makeDriveFiles(lock) {
     if (file) file.setTrashed(true);
   }
 
+  // 줄을 글자 그대로 적는다. 글자 서식에 작은따옴표를 붙여야 =로 시작하는 값도 수식이 되지 않는다.
+  function writeLines(sheet, startRow, rows) {
+    if (rows.length === 0) return;
+    sheet.getRange(startRow, 1, rows.length, rows[0].length).setNumberFormat('@').setValues(rows.map(function (row) {
+      return row.map(function (value) { return "'" + String(value === null || value === undefined ? '' : value); });
+    }));
+  }
+
   function convertToText(fileId) {
     var docId = '';
     lastError = '';
@@ -179,6 +187,49 @@ function makeDriveFiles(lock) {
     },
 
     remove: function (fileId) { trash(fileId); },
+
+    // ── 표 입력 취합의 스프레드시트 ──
+    // rows: 글자의 2차원 배열(첫 줄은 머리글). 요청 폴더에 새 스프레드시트를 만들고 번호를 돌려준다.
+    tableCreate: function (parts, name, rows) {
+      var path = parts.map(function (part) { return String(part).replace(/[\/\\]/g, '_'); });
+      return outsideLock(function () {
+        var book = SpreadsheetApp.create(name);
+        var id = book.getId();
+        try {
+          writeLines(book.getSheets()[0], 1, rows);
+          DriveApp.getFileById(id).moveTo(folderFor(path));
+        } catch (e) {
+          trash(id);
+          throw e;
+        }
+        return id;
+      }, trash);
+    },
+
+    // 보이는 값 그대로. 시트가 없거나 휴지통에 있으면 null.
+    tableRows: function (id) {
+      if (!liveFile(id)) return null;
+      try {
+        return SpreadsheetApp.openById(String(id)).getSheets()[0].getDataRange().getDisplayValues().map(function (row) {
+          return row.map(function (cell) { return String(cell === null || cell === undefined ? '' : cell); });
+        });
+      } catch (e) {
+        return null;
+      }
+    },
+
+    // changes: [{index, values}] (index는 0부터, 머리글이 0).
+    tableSetRows: function (id, changes) {
+      var sheet = SpreadsheetApp.openById(String(id)).getSheets()[0];
+      changes.forEach(function (change) { writeLines(sheet, change.index + 1, [change.values]); });
+      SpreadsheetApp.flush();
+    },
+
+    tableAppend: function (id, rows) {
+      var sheet = SpreadsheetApp.openById(String(id)).getSheets()[0];
+      writeLines(sheet, sheet.getLastRow() + 1, rows);
+      SpreadsheetApp.flush();
+    },
 
     size: function (fileId) {
       var file = liveFile(fileId);

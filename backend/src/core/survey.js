@@ -100,10 +100,11 @@ function publicSurveyRow_(row) {
   return { id: row.id, jobType: row.jobType, dept: row.dept, grade: row.grade, state: row.state, date: row.date, minutes: row.minutes, total: row.total, certNo: row.certNo, via: row.via, hasFile: row.hasFile };
 }
 
-function requestResult(store, platform, user, id) {
+function requestResult(store, platform, user, id, files) {
   var requestRow = findRequest_(store, user, id);
   if (!requestRow) return fail('NOT_FOUND', REQUEST_NOT_FOUND_);
   if (requestRow['종류'] === '파일') return fileResult(store, platform, requestRow);
+  if (requestRow['종류'] === '표') return tableResult(store, platform, files, requestRow);
   var rows = surveyRows(store, platform, requestRow);
   return ok({
     request: toRequest(requestRow, rows.length),
@@ -116,7 +117,7 @@ function requestResult(store, platform, user, id) {
 }
 
 // 내가 대상인 진행 중 요청. 기한 빠른 순.
-function requestInbox(store, platform, user) {
+function requestInbox(store, platform, user, files) {
   var mine = {};
   store.readAll(TAB_TARGETS).forEach(function (r) { if (normalizeId(r['아이디']) === user.id) mine[r['요청']] = true; });
   var today = todayKst_(platform.now());
@@ -126,6 +127,7 @@ function requestInbox(store, platform, user) {
   store.readAll(TAB_REQUESTS).forEach(function (row) {
     if (!mine[row['번호']] || row['상태'] === '마감') return;
     if (row['종류'] === '파일') { items.push(fileInboxItem_(store, row, user, today)); return; }
+    if (row['종류'] === '표') { var tableItem = tableInboxItem_(files, row, user, today); if (tableItem) items.push(tableItem); return; }
     if (row['종류'] !== '연수') return;
     if (certRows === null) certRows = store.readAll(TAB_CERTS);
     var survey = surveyOf_(row);
