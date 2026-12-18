@@ -3,7 +3,7 @@
 (function () {
   var DATA_KEY = 'chwihap.demo';
   var FILES_KEY = 'chwihap.demo.files';
-  var CORE = ['util.js', 'password.js', 'accounts.js', 'auth.js', 'settings.js', 'certparse.js', 'courses.js', 'status.js', 'certs.js', 'targets.js', 'router.js'];
+  var CORE = ['util.js', 'password.js', 'accounts.js', 'auth.js', 'settings.js', 'certparse.js', 'courses.js', 'status.js', 'certs.js', 'targets.js', 'requests.js', 'router.js'];
 
   // 동기 SHA-256 (UTF-8 입력, hex 출력). Web Crypto는 비동기라 core가 쓸 수 없다.
   var K = [];
@@ -117,6 +117,9 @@
       직종: [{ 이름: '교원' }, { 이름: '일반직' }, { 이름: '공무직' }],
       필수연수: DEFAULT_COURSES.map(textRow),
       이수증: [],
+      요청: [],
+      요청대상: [],
+      열람기록: [],
     };
     issueAccounts(store, platform);
   }
@@ -148,7 +151,7 @@
     ready: loadCore(0).then(function () {
       var saved = null;
       try { saved = JSON.parse(sessionStorage.getItem(DATA_KEY)); } catch (e) { saved = null; }
-      if (saved && saved['교직원'] && saved['필수연수']) {
+      if (saved && saved['교직원'] && saved['필수연수'] && saved['요청']) {
         tabs = saved;
         try { fileItems = JSON.parse(sessionStorage.getItem(FILES_KEY)) || {}; } catch (e) { fileItems = {}; }
       } else { seed(); save(); }

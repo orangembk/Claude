@@ -128,6 +128,38 @@ var ACTIONS = {
       return ok({ period: view.period, years: view.years, public: isPublic, rows: rows });
     },
   },
+  'request.options': {
+    auth: true,
+    run: function (c) { return requestOptions(c.store, c.platform); },
+  },
+  'request.preview': {
+    auth: true,
+    run: function (c) { return previewTargets(c.store, c.platform, c.payload); },
+  },
+  'request.create': {
+    auth: true,
+    run: function (c) { return createRequest(c.store, c.platform, c.user, c.payload); },
+  },
+  'request.mine': {
+    auth: true,
+    run: function (c) { return listRequests(c.store, c.user, c.payload.all); },
+  },
+  'request.get': {
+    auth: true,
+    run: function (c) { return getRequest(c.store, c.user, c.payload.id); },
+  },
+  'request.setTargets': {
+    auth: true,
+    run: function (c) { return setRequestTargets(c.store, c.platform, c.user, c.payload); },
+  },
+  'request.close': {
+    auth: true,
+    run: function (c) { return closeRequest(c.store, c.user, c.payload.id); },
+  },
+  'request.delete': {
+    auth: true,
+    run: function (c) { return deleteRequest(c.store, c.user, c.payload.id); },
+  },
 };
 
 // 화면이 꾸러미 주제를 연수 체크 목록으로 보여 줄 수 있게, 주제마다 이어지는 연수 이름(없으면 '')을 붙인다.
