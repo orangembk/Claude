@@ -111,7 +111,7 @@ App.showHome = function () {
           App.el('tbody', {}, data.rows.map(function (row) {
             return App.el('tr', { 'data-course': row.course }, [
               App.el('th', { scope: 'row', text: row.course }),
-              App.el('td', {}, [App.statePill(row.state), row.short ? App.el('span', { class: 'tag', text: '시간 부족' }) : null]),
+              App.el('td', {}, [App.statePill(row.state), row.state === '시간 부족' ? App.el('span', { class: 'tag', text: App.sumText(row.total, row.need) }) : null]),
               App.el('td', { text: row.date || '-' }),
               App.el('td', { text: row.via || '-' }),
             ]);

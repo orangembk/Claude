@@ -1162,3 +1162,121 @@ test('좁은 화면(390px)에서 받은 요청과 기록이 가로로 넘치지 
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
   await context.close();
 });
+
+// ── 연수 현황과 연수 목록 ──
+const SAFETY_CERT = thisYear(CERT.PLAIN_COURSE, 2026).replace('학교폭력 예방 및 대처 역량 강화', '학교안전교육 직무연수').replace('15시간', '10시간');
+async function openCourseAdmin(page) {
+  await page.getByRole('link', { name: '관리 · 연수 목록' }).click();
+  await heading(page, '연수 목록').waitFor();
+  await courseAdminRow(page, '긴급복지').waitFor();
+}
+const courseAdminRow = (page, name) => page.locator('tr[data-course="' + name + '"]');
+async function addCourse(page, o) {
+  await page.getByLabel('연수 이름').fill(o.name);
+  await page.getByLabel('주기(년)').fill(String(o.cycle || 1));
+  await page.getByLabel('필요 시간').fill(o.hours === undefined ? '' : String(o.hours));
+  await page.getByLabel('찾는 낱말').fill(o.keywords || '');
+  await page.getByRole('button', { name: '연수 넣기' }).click();
+}
+async function openCourses(page) {
+  await page.getByRole('link', { name: '연수 현황', exact: true }).click();
+  await heading(page, '연수 현황').waitFor();
+}
+const squash = (list) => list.map((t) => t.replace(/\s+/g, ''));
+const cellText = async (page, id) => squash(await packageRow(page, id).locator('td').allTextContents());
+
+test('관리자가 연수 목록에 연수를 더하고 고치고 지운다', async () => {
+  const { page, context, errors } = await open();
+  await enter(page, '김하늘', '0123');
+  await openCourseAdmin(page);
+  assert.strictEqual(await page.locator('tr[data-course]').count(), 16);
+  await addCourse(page, { name: '' });
+  await alertText(page).filter({ hasText: '연수 이름을 적어 주세요.' }).waitFor();
+  await addCourse(page, { name: '학교안전교육', cycle: 3, hours: 15, keywords: '학교안전' });
+  await courseAdminRow(page, '학교안전교육').waitFor();
+  assert.deepStrictEqual((await courseAdminRow(page, '학교안전교육').locator('td').allTextContents()).slice(0, 4).map((t) => t.trim()), ['전체', '3년', '15시간', '학교안전']);
+  assert.strictEqual(await page.getByLabel('연수 이름').inputValue(), '');
+
+  await courseAdminRow(page, '학교안전교육').getByRole('button', { name: '고치기' }).click();
+  await page.getByRole('heading', { name: '연수 고치기' }).waitFor();
+  assert.strictEqual(await page.getByLabel('연수 이름').inputValue(), '학교안전교육');
+  assert.strictEqual(await page.getByLabel('필요 시간').inputValue(), '15');
+  await page.getByLabel('전체').uncheck();
+  await page.getByLabel('교원', { exact: true }).check();
+  await page.getByLabel('필요 시간').fill('20');
+  await page.getByRole('button', { name: '고친 내용 반영' }).click();
+  await courseAdminRow(page, '학교안전교육').locator('td', { hasText: '20시간' }).waitFor();
+  assert.strictEqual((await courseAdminRow(page, '학교안전교육').locator('td').first().textContent()).trim(), '교원');
+  await page.reload();
+  await openCourseAdmin(page);
+  assert.strictEqual(await page.locator('tr[data-course]').count(), 17);
+
+  await courseAdminRow(page, '학교안전교육').getByRole('button', { name: '지우기' }).click();
+  await page.getByText('학교안전교육 연수를 목록에서 지울까요?').waitFor();
+  await page.getByRole('button', { name: '아니요' }).click();
+  assert.strictEqual(await courseAdminRow(page, '학교안전교육').count(), 1);
+  await courseAdminRow(page, '학교안전교육').getByRole('button', { name: '지우기' }).click();
+  await page.getByRole('button', { name: '예, 지웁니다' }).click();
+  await courseAdminRow(page, '학교안전교육').waitFor({ state: 'detached' });
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('일반 교직원에게는 연수 목록 메뉴가 없다', async () => {
+  const { page, context } = await open();
+  await enter(page, '박서연', '4821');
+  assert.strictEqual(await page.getByRole('link', { name: '관리 · 연수 목록' }).count(), 0);
+  await page.evaluate(() => { location.hash = '#admin-courses'; });
+  await alertText(page).filter({ hasText: '관리자만' }).waitFor();
+  await context.close();
+});
+test('연수 현황에 꾸러미 밖 연수의 이수 여부와 더한 시간이 보인다', async () => {
+  const { page, context, errors } = await open();
+  await enter(page, '김하늘', '0123');
+  await openCourses(page);
+  await page.getByText('법정꾸러미 밖의 연수가 아직 없습니다.').waitFor();
+  await openCourseAdmin(page);
+  await addCourse(page, { name: '학교안전교육', cycle: 3, hours: 15, keywords: '학교안전' });
+  await courseAdminRow(page, '학교안전교육').waitFor();
+  await uploadAndSave(page, SAFETY_CERT);
+  await goHome(page);
+  const mine = statusCard(page).locator('tr[data-course="학교안전교육"]');
+  await mine.waitFor();
+  assert.deepStrictEqual(squash(await mine.locator('td').allTextContents()), ['시간부족10/15시간', YEAR + '-05-10', '개별']);
+  await logout(page);
+  await enter(page, '박서연', '4821');
+  await openCourses(page);
+  await packageRow(page, '김하늘').waitFor();
+  assert.strictEqual(await page.locator('tr[data-id]').count(), 6);
+  assert.deepStrictEqual(squash(await page.locator('thead th').allTextContents()), ['이름', '직종', '학교안전교육3년안에15시간']);
+  assert.deepStrictEqual(await cellText(page, '김하늘'), ['교원', '시간부족' + YEAR + '-05-10·10/15시간']);
+  assert.deepStrictEqual(await cellText(page, '박서연'), ['교원', '미이수']);
+  assert.strictEqual(await page.getByText('가상교연').count(), 0);
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('비공개로 바꾸면 연수 현황도 일반 교직원에게는 안내만 보인다', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  await openAdmin(page);
+  await page.getByLabel('법정꾸러미 현황 공개').uncheck();
+  await page.getByRole('button', { name: '저장' }).click();
+  await page.getByText('저장했습니다.').waitFor();
+  await logout(page);
+  await enter(page, '박서연', '4821');
+  await openCourses(page);
+  await alertText(page).filter({ hasText: '연수 현황은 관리자만 볼 수 있게 설정되어 있습니다.' }).waitFor();
+  assert.strictEqual(await page.locator('table').count(), 0);
+  await context.close();
+});
+test('좁은 화면(390px)에서 연수 현황과 연수 목록이 가로로 넘치지 않는다', async () => {
+  const { page, context } = await open(undefined, { width: 390, height: 844 });
+  await enter(page, '김하늘', '0123');
+  await openCourseAdmin(page);
+  await addCourse(page, { name: '학교안전교육', cycle: 3, hours: 15, keywords: '학교안전' });
+  await courseAdminRow(page, '학교안전교육').waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  await openCourses(page);
+  await packageRow(page, '김하늘').waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  await context.close();
+});

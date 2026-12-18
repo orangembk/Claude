@@ -176,3 +176,4 @@ button, input, select { font-family: inherit; font-size: inherit; }
 .inbox-title { font-size: 17px; overflow-wrap: anywhere; }
 .inbox-done { font-weight: 600; color: var(--accent); }
 
+.cell-sub { margin-top: 4px; font-weight: 400; white-space: nowrap; }

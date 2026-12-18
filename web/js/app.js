@@ -53,7 +53,9 @@
     var page = location.hash.replace('#', '') || 'home';
     if (page === 'admin') return App.showAdmin();
     if (page === 'certs') return App.showCerts();
+    if (page === 'admin-courses') return App.showAdminCourses();
     if (page === 'package') return App.showPackage();
+    if (page === 'courses') return App.showCourses();
     if (page === 'new') return App.showRequestNew();
     if (page === 'requests') return App.showRequests();
     if (page.indexOf('request/') === 0) return App.showRequestResult(page.slice(8));
