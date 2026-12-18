@@ -16,7 +16,8 @@
     if (code === 'demo' && App.isDemoAllowed(location.hostname)) {
       return loadScript('js/demo-backend.js').then(function () { return App.demo.ready; }).then(function () {
         App.api.useDemo();
-        App.state.schoolName = '마천초등학교 (연습용)';
+        App.state.demo = true;
+        App.setSchoolName('마천초등학교');
         return true;
       });
     }
@@ -27,7 +28,7 @@
         App.message('취합함', '주소의 학교 코드를 찾을 수 없습니다. 받은 주소를 다시 확인해 주세요.');
         return false;
       }
-      App.state.schoolName = school.name;
+      App.setSchoolName(school.name);
       if (!school.endpoint) {
         App.message('취합함', '아직 뒷단 주소가 등록되지 않았습니다. 설치 안내(docs/install.md)의 5번을 따라 주소를 넣어 주세요.');
         return false;
@@ -40,12 +41,17 @@
     });
   }
 
+  // 연습용 화면은 학교 이름 뒤에 표시를 붙여 실제 자료와 헷갈리지 않게 한다.
+  App.setSchoolName = function (name) {
+    App.state.schoolName = name + (App.state.demo ? ' (연습용)' : '');
+  };
+
   function route() {
     var user = App.state.user;
     if (!user) return App.showLogin();
     if (user.mustChangePassword) return App.showChangePassword(true);
     var page = location.hash.replace('#', '') || 'home';
-    if (page === 'admin' && App.showAdmin) return App.showAdmin();
+    if (page === 'admin') return App.showAdmin();
     if (page === 'password') return App.showChangePassword(false);
     return App.showHome();
   }
@@ -58,7 +64,7 @@
     }
     return App.api.call('me').then(function (data) {
       App.state.user = data.user;
-      App.state.schoolName = data.settings.schoolName || App.state.schoolName;
+      if (data.settings.schoolName) App.setSchoolName(data.settings.schoolName);
       route();
     }).catch(function (err) {
       // AUTH면 api가 이미 로그인 화면을 띄웠다. 그 밖의 오류는 알려 준다.

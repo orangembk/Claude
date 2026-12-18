@@ -104,3 +104,140 @@ test('실제 서버 주소에서는 데모가 열리지 않는다', async () => 
   assert.strictEqual(await page.evaluate(() => App.isDemoAllowed('127.0.0.1')), true);
   await context.close();
 });
+
+// ── 홈 틀과 관리 화면 ──
+const NEW_PW = 'sae-bimil-99';
+async function enter(page, name, last4) {
+  await login(page, name, last4);
+  await heading(page, '비밀번호 바꾸기').waitFor();
+  await changePassword(page, last4, NEW_PW);
+  await heading(page, '내 할 일').waitFor();
+}
+async function openAdmin(page) {
+  await page.getByRole('link', { name: '관리 · 명단과 설정' }).click();
+  await heading(page, '명단과 설정').waitFor();
+  await page.locator('tr[data-id]').first().waitFor();
+}
+const staffRow = (page, name) => page.locator('tr[data-id="' + name + '"]');
+const logout = async (page) => {
+  await page.getByRole('button', { name: '로그아웃' }).click();
+  await page.getByRole('button', { name: '로그인' }).waitFor();
+};
+
+test('일반 교직원에게는 관리 메뉴가 없다', async () => {
+  const { page, context, errors } = await open();
+  await enter(page, '박서연', '4821');
+  assert.strictEqual(await page.getByRole('link', { name: /관리/ }).count(), 0);
+  await page.evaluate(() => { location.hash = '#admin'; });
+  await page.getByRole('alert').filter({ hasText: '관리자만 할 수 있는 일입니다.' }).waitFor();
+  assert.strictEqual(await page.locator('table').count(), 0);
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('관리자는 명단을 본다', async () => {
+  const { page, context, errors } = await open();
+  await enter(page, '김하늘', '0123');
+  await openAdmin(page);
+  assert.strictEqual(await page.locator('tr[data-id]').count(), 6);
+  assert.strictEqual((await staffRow(page, '정다은').locator('.pill').textContent()).trim(), '첫 로그인 전');
+  assert.strictEqual((await staffRow(page, '김하늘').locator('.pill').textContent()).trim(), '사용 중');
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('홈에는 빈 상태 안내가 보인다', async () => {
+  const { page, context } = await open();
+  await enter(page, '박서연', '4821');
+  await page.getByText('아직 받은 요청이 없습니다.').waitFor();
+  await page.getByText('이수증 올리기는 다음 단계에서 열립니다.').waitFor();
+  const soon = page.getByRole('link', { name: /내 이수증/ });
+  assert.strictEqual(await soon.getAttribute('aria-disabled'), 'true');
+  await soon.click({ force: true }); // aria-disabled라 그냥은 누를 수 없다. 눌러도 이동하지 않는지 본다
+  await heading(page, '내 할 일').waitFor();
+  await context.close();
+});
+test('잠긴 계정을 푼다', async () => {
+  const { page, context } = await open();
+  for (let i = 0; i < 5; i++) {
+    await login(page, '한지우', 'x' + i);
+    await alertText(page).waitFor();
+  }
+  await enter(page, '김하늘', '0123');
+  await openAdmin(page);
+  const row = staffRow(page, '한지우');
+  assert.strictEqual((await row.locator('.pill').textContent()).trim(), '잠김');
+  await row.getByRole('button', { name: '잠금 풀기' }).click();
+  await staffRow(page, '한지우').locator('.pill').filter({ hasText: '첫 로그인 전' }).waitFor();
+  await context.close();
+});
+test('비밀번호 초기화', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  await openAdmin(page);
+  await staffRow(page, '박서연').getByRole('button', { name: '비밀번호 초기화' }).click();
+  await page.getByLabel('전화 뒷자리 4자리').fill('abcd');
+  await page.getByRole('button', { name: '초기화', exact: true }).click();
+  await page.getByRole('alert').filter({ hasText: '전화 뒷자리는 숫자 4자리여야 합니다.' }).waitFor();
+  await page.getByLabel('전화 뒷자리 4자리').fill('12');
+  await page.getByRole('button', { name: '초기화', exact: true }).click();
+  await page.getByRole('status').filter({ hasText: '박서연 님의 비밀번호를 초기화했습니다.' }).waitFor();
+  await logout(page);
+  await login(page, '박서연', '0012');
+  await heading(page, '비밀번호 바꾸기').waitFor();
+  await context.close();
+});
+test('사용 중지', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  await openAdmin(page);
+  assert.strictEqual(await staffRow(page, '김하늘').getByRole('button', { name: '사용 중지' }).count(), 0);
+  await staffRow(page, '이준호').getByRole('button', { name: '사용 중지' }).click();
+  await page.getByText('이준호 님을 정말 사용 중지할까요?').waitFor();
+  await page.getByRole('button', { name: '취소' }).click();
+  assert.strictEqual((await staffRow(page, '이준호').locator('.pill').textContent()).trim(), '첫 로그인 전');
+  await staffRow(page, '이준호').getByRole('button', { name: '사용 중지' }).click();
+  await page.locator('.expand').getByRole('button', { name: '사용 중지' }).click();
+  await staffRow(page, '이준호').locator('.pill').filter({ hasText: '사용 중지' }).waitFor();
+  assert.strictEqual(await staffRow(page, '이준호').getByRole('button').count(), 0);
+  await logout(page);
+  await login(page, '이준호', '5550');
+  await alertText(page).filter({ hasText: '이름 또는 비밀번호가 맞지 않습니다.' }).waitFor();
+  await context.close();
+});
+test('계정 일괄 발급은 결과를 알려 준다', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  await openAdmin(page);
+  await page.getByRole('button', { name: '계정 일괄 발급' }).click();
+  await page.getByRole('status').filter({ hasText: '새로 발급할 사람이 없습니다. 명단 시트에 이름과 전화뒷자리를 먼저 적어 주세요.' }).waitFor();
+  await context.close();
+});
+test('설정 저장', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  await openAdmin(page);
+  await page.getByLabel('기준 연도 시작일').fill('3월');
+  await page.getByRole('button', { name: '저장' }).click();
+  await page.getByRole('alert').filter({ hasText: '기준 연도 시작일은 03-01처럼 월-일로 적어 주세요.' }).waitFor();
+  await page.getByLabel('기준 연도 시작일').fill('03-01');
+  await page.getByLabel('학교 이름').fill('시험초등학교');
+  await page.getByRole('button', { name: '저장' }).click();
+  await page.getByRole('status').filter({ hasText: '저장했습니다.' }).waitFor();
+  await page.reload();
+  await page.locator('.side-school').filter({ hasText: '시험초등학교' }).waitFor();
+  await context.close();
+});
+test('로그아웃하면 새로고침해도 로그인 화면이다', async () => {
+  const { page, context } = await open();
+  await enter(page, '박서연', '4821');
+  await logout(page);
+  await page.reload();
+  await page.getByRole('button', { name: '로그인' }).waitFor();
+  await context.close();
+});
+test('좁은 화면에서 가로로 넘치지 않는다', async () => {
+  const { page, context } = await open(undefined, { width: 390, height: 844 });
+  await enter(page, '김하늘', '0123');
+  await openAdmin(page);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  await context.close();
+});
