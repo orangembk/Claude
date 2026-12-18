@@ -180,6 +180,22 @@ var ACTIONS = {
     auth: true,
     run: function (c) { return fillTemplate(c.store, c.platform, c.files, c.user, c.payload); },
   },
+  'request.bundle.list': {
+    auth: true,
+    run: function (c) { return bundleList(c.store, c.platform, c.files, c.user, c.payload.id); },
+  },
+  'request.bundle.get': {
+    auth: true,
+    run: function (c) { return bundleGet(c.store, c.platform, c.files, c.user, c.payload); },
+  },
+  'access.mine': {
+    auth: true,
+    run: function (c) { return myAccessLog(c.store, c.user); },
+  },
+  'admin.access.list': {
+    auth: true, admin: true,
+    run: function (c) { return allAccessLog(c.store); },
+  },
 };
 
 // 화면이 꾸러미 주제를 연수 체크 목록으로 보여 줄 수 있게, 주제마다 이어지는 연수 이름(없으면 '')을 붙인다.
