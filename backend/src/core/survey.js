@@ -72,7 +72,7 @@ function surveyRows(store, platform, requestRow) {
 }
 
 function countsInSurvey_(row) {
-  return row.state === '이수' || row.state === '미이수';
+  return row.state === '이수' || row.state === '미이수' || row.state === '시간 부족';
 }
 
 function publicSurveyRow_(row) {

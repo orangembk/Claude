@@ -171,7 +171,7 @@ test('올리고 → 확인하고 → status.mine에 이수로 보인다', () => 
   assert.deepStrictEqual(mine.data.years, [2026, 2025, 2024]);
   assert.deepStrictEqual(mine.data.package, { state: '이수', done: 16, total: 16, missing: [], date: '2026-03-22' });
   assert.strictEqual(mine.data.rows.length, 16);
-  assert.deepStrictEqual(mine.data.rows[0], { course: '긴급복지', state: '이수', date: '2026-03-22', minutes: 1500, via: '꾸러미', short: false });
+  assert.deepStrictEqual(mine.data.rows[0], { course: '긴급복지', state: '이수', date: '2026-03-22', minutes: 1500, via: '꾸러미', total: null, need: null });
   assert.deepStrictEqual(s.call('cert.list', s.staff).data.certs.map((c) => c.confirmed), [true]);
   assert.deepStrictEqual(s.call('cert.list', s.admin).data.certs, []);
   assert.deepStrictEqual(s.call('cert.file', s.staff, { id: up.data.cert.id }).data, PDF);
@@ -275,4 +275,119 @@ test('status.mine: 확인하지 않은 내 이수증 수를 함께 알려 준다
   s.uploadAndConfirm(s.staff, CERT_TEXTS.SCRAMBLED_2026);
   assert.strictEqual(s.call('status.mine', s.staff).data.unconfirmed, 1);
   assert.strictEqual(s.call('status.mine', s.staff, { year: 2024 }).data.unconfirmed, 1);
+});
+
+// ---- 연수 현황(꾸러미 밖 연수)과 연수 목록 관리 ----
+const EXTRA = { 이름: '학교안전교육', 대상직종: '전체', 주기: '3', 필요시간: '900', 찾는낱말: '학교안전', 꾸러미: '' };
+let certSeq = 0;
+const certRow = (o) => Object.assign({ 번호: 'x' + (++certSeq), 아이디: '박서연', 연수명: '학교안전교육 직무연수', 시작일: '', 이수일: '2026-05-01', 시간: '600', 이수번호: 'S-1', 꾸러미: '', 꾸러미연도: '', 주제: '', 연결연수: '학교안전교육', 파일: 'f', 파일이름: '이수증.pdf', 파일종류: 'application/pdf', 올린때: '', 확인: 'TRUE' }, o);
+
+test('status.courses: 꾸러미 밖 연수의 전 교직원 현황(이수 여부·이수일·시간만)', () => {
+  const s = setup2();
+  s.store.append('필수연수', EXTRA);
+  s.store.append('이수증', certRow({}));
+  s.store.append('이수증', certRow({ 아이디: '한지우', 이수일: '2025-05-01', 시간: '300' }));
+  s.store.append('이수증', certRow({ 아이디: '한지우', 이수일: '2026-06-01', 시간: '600' }));
+  const r = s.call('status.courses', s.staff);
+  assert.strictEqual(r.ok, true, JSON.stringify(r));
+  assert.strictEqual(r.data.public, true);
+  assert.deepStrictEqual(r.data.years, [2026, 2025, 2024]);
+  assert.deepStrictEqual(r.data.courses, [{ name: '학교안전교육', cycleYears: 3, minutes: 900 }]);
+  assert.deepStrictEqual(r.data.rows, [
+    { id: '김하늘', jobType: '교원', cells: [{ state: '미이수', date: '', total: null }] },
+    { id: '박서연', jobType: '교원', cells: [{ state: '시간 부족', date: '2026-05-01', total: 600 }] },
+    { id: '정다은', jobType: '교원', cells: [{ state: '미이수', date: '', total: null }] },
+    { id: '한지우', jobType: '공무직', cells: [{ state: '이수', date: '2026-06-01', total: 900 }] },
+  ]);
+  const text = JSON.stringify(r);
+  ['S-1', '이수증.pdf', '직무연수', 'certNo', 'certId'].forEach((w) => assert.ok(!text.includes(w), w));
+});
+test('status.courses: 꾸러미 밖 연수가 없으면 빈 목록', () => {
+  const s = setup2();
+  const r = s.call('status.courses', s.staff);
+  assert.deepStrictEqual(r.data.courses, []);
+  assert.deepStrictEqual(r.data.rows, []);
+});
+test('status.courses: 비공개 설정이면 일반 교직원은 FORBIDDEN, 관리자는 본다', () => {
+  const s = setup2();
+  s.store.append('필수연수', EXTRA);
+  s.call('admin.settings.set', s.admin, { packagePublic: false });
+  assert.deepStrictEqual(s.call('status.courses', s.staff), { ok: false, error: { code: 'FORBIDDEN', message: '연수 현황은 관리자만 볼 수 있게 설정되어 있습니다.' } });
+  assert.strictEqual(s.call('status.courses', s.admin).data.public, false);
+  assert.strictEqual(s.call('status.courses', s.admin, { year: 1999 }).error.code, 'INVALID');
+});
+test('status.mine: 시간 부족과 더한 시간을 알려 준다', () => {
+  const s = setup2();
+  s.store.append('필수연수', EXTRA);
+  s.store.append('이수증', certRow({}));
+  const row = s.call('status.mine', s.staff).data.rows.find((x) => x.course === '학교안전교육');
+  assert.deepStrictEqual(row, { course: '학교안전교육', state: '시간 부족', date: '2026-05-01', minutes: 600, via: '개별', total: 600, need: 900 });
+});
+
+const COURSE_ADMIN = ['admin.courses.list', 'admin.courses.save', 'admin.courses.delete'];
+test('admin.courses.*: 관리자만', () => {
+  const s = setup2();
+  COURSE_ADMIN.forEach((a) => {
+    assert.strictEqual(s.call(a).error.code, 'AUTH', a);
+    assert.strictEqual(s.call(a, s.staff, {}).error.code, 'FORBIDDEN', a);
+  });
+});
+test('admin.courses.list: 연수 목록과 직종 목록', () => {
+  const s = setup2();
+  s.store.append('필수연수', EXTRA);
+  const r = s.call('admin.courses.list', s.admin);
+  assert.strictEqual(r.data.courses.length, 17);
+  assert.deepStrictEqual(r.data.courses[16], { name: '학교안전교육', jobs: '전체', cycleYears: 3, minutes: 900, keywords: ['학교안전'], inPackage: false });
+  assert.deepStrictEqual(r.data.jobTypes, ['교원', '공무직', '일반직']);
+});
+test('admin.courses.save: 새 연수를 더하고, 이미 올린 이수증을 이름으로 잇는다', () => {
+  const s = setup2();
+  s.store.append('이수증', certRow({ 번호: 'old1', 연결연수: '' }));
+  s.store.append('이수증', certRow({ 번호: 'old2', 연결연수: '', 연수명: '독서 교육' }));
+  const r = s.call('admin.courses.save', s.admin, { original: '', name: ' 학교안전교육 ', jobs: ['교원', '공무직'], cycleYears: 3, hours: 15, keywords: '학교안전, 안전교육', inPackage: false });
+  assert.strictEqual(r.ok, true, JSON.stringify(r));
+  assert.deepStrictEqual(r.data.courses[16], { name: '학교안전교육', jobs: ['교원', '공무직'], cycleYears: 3, minutes: 900, keywords: ['학교안전', '안전교육'], inPackage: false });
+  assert.deepStrictEqual(s.store.tabs.필수연수[16], { 이름: '학교안전교육', 대상직종: '교원,공무직', 주기: '3', 필요시간: '900', 찾는낱말: '학교안전,안전교육', 꾸러미: '' });
+  assert.strictEqual(s.store.tabs.이수증.find((c) => c.번호 === 'old1').연결연수, '학교안전교육');
+  assert.strictEqual(s.store.tabs.이수증.find((c) => c.번호 === 'old2').연결연수, '');
+});
+test('admin.courses.save: 고치기 — 이름을 바꾸면 이어진 이수증도 따라간다', () => {
+  const s = setup2();
+  s.store.append('필수연수', EXTRA);
+  s.store.append('이수증', certRow({ 번호: 'k1' }));
+  const r = s.call('admin.courses.save', s.admin, { original: '학교안전교육', name: '학교 안전교육', jobs: '전체', cycleYears: 1, hours: '', keywords: '', inPackage: false });
+  assert.strictEqual(r.ok, true, JSON.stringify(r));
+  assert.strictEqual(r.data.courses.length, 17);
+  assert.deepStrictEqual(r.data.courses[16], { name: '학교 안전교육', jobs: '전체', cycleYears: 1, minutes: null, keywords: ['학교 안전교육'], inPackage: false });
+  assert.strictEqual(s.store.tabs.이수증.find((c) => c.번호 === 'k1').연결연수, '학교 안전교육');
+});
+test('admin.courses.save: 잘못된 값은 INVALID', () => {
+  const s = setup2();
+  const base = { original: '', name: '학교안전교육', jobs: '전체', cycleYears: 1, hours: '', keywords: '', inPackage: false };
+  const bad = (patch, message) => {
+    const r = s.call('admin.courses.save', s.admin, Object.assign({}, base, patch));
+    assert.deepStrictEqual(r, { ok: false, error: { code: 'INVALID', message } }, JSON.stringify(patch));
+  };
+  bad({ name: ' ' }, '연수 이름을 적어 주세요.');
+  bad({ name: '가'.repeat(31) }, '연수 이름은 30자 이하로 적어 주세요.');
+  bad({ name: '안전,보건' }, '연수 이름에는 쉼표를 쓸 수 없습니다.');
+  bad({ name: '인성' }, '같은 이름의 연수가 이미 있습니다.');
+  bad({ jobs: [] }, '대상 직종을 하나 이상 골라 주세요.');
+  bad({ cycleYears: 0 }, '주기는 1년부터 10년까지 정할 수 있습니다.');
+  bad({ cycleYears: 11 }, '주기는 1년부터 10년까지 정할 수 있습니다.');
+  bad({ hours: -1 }, '필요 시간은 비워 두거나 0보다 큰 숫자로 적어 주세요.');
+  bad({ hours: '열다섯' }, '필요 시간은 비워 두거나 0보다 큰 숫자로 적어 주세요.');
+  bad({ keywords: '안' }, '찾는 낱말은 두 글자 이상으로 적어 주세요.');
+  bad({ original: '없는연수' }, '고치려는 연수를 찾지 못했습니다. 화면을 새로 고쳐 주세요.');
+  assert.strictEqual(s.store.tabs.필수연수.length, 16);
+});
+test('admin.courses.delete: 지우면 이어진 이수증의 연결도 풀린다', () => {
+  const s = setup2();
+  s.store.append('필수연수', EXTRA);
+  s.store.append('이수증', certRow({ 번호: 'd1' }));
+  assert.strictEqual(s.call('admin.courses.delete', s.admin, { name: '없는연수' }).error.code, 'NOT_FOUND');
+  const r = s.call('admin.courses.delete', s.admin, { name: '학교안전교육' });
+  assert.strictEqual(r.ok, true);
+  assert.strictEqual(r.data.courses.length, 16);
+  assert.strictEqual(s.store.tabs.이수증.find((c) => c.번호 === 'd1').연결연수, '');
 });

@@ -101,7 +101,7 @@ var ACTIONS = {
         years: view.years,
         // 이수번호와 이수증 번호는 싣지 않는다(이수증 목록에서 본다).
         rows: myStatus(courses, certRows, c.user, view.period).map(function (r) {
-          return { course: r.course, state: r.state, date: r.date, minutes: r.minutes, via: r.via, short: r.short };
+          return { course: r.course, state: r.state, date: r.date, minutes: r.minutes, via: r.via, total: r.total, need: r.need };
         }),
         package: packageStatus(courses, certRows, c.user, view.period),
         // 확인하지 않아 판정에 쓰이지 않는 내 이수증 수(연도와 상관없이).
@@ -127,6 +127,30 @@ var ACTIONS = {
       });
       return ok({ period: view.period, years: view.years, public: isPublic, rows: rows });
     },
+  },
+  'status.courses': {
+    auth: true,
+    run: function (c) {
+      // 법정꾸러미 현황과 같은 공개 설정을 따른다.
+      var isPublic = getSettings(c.store).packagePublic;
+      if (!isPublic && !c.user.isAdmin) return fail('FORBIDDEN', '연수 현황은 관리자만 볼 수 있게 설정되어 있습니다.');
+      var view = statusView_(c);
+      if (!view) return fail('INVALID', '볼 수 있는 연도가 아닙니다.');
+      var s = coursesStatus(listCourses(c.store), c.store.readAll(TAB_CERTS), listStaff(c.store), view.period);
+      return ok({ period: view.period, years: view.years, public: isPublic, courses: s.courses, rows: s.rows });
+    },
+  },
+  'admin.courses.list': {
+    auth: true, admin: true,
+    run: function (c) { return courseAdminList(c.store); },
+  },
+  'admin.courses.save': {
+    auth: true, admin: true,
+    run: function (c) { return saveCourse(c.store, c.payload); },
+  },
+  'admin.courses.delete': {
+    auth: true, admin: true,
+    run: function (c) { return deleteCourse(c.store, c.payload.name); },
   },
   'request.options': {
     auth: true,

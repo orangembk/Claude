@@ -93,3 +93,12 @@ test('request.inbox: 내가 대상인 진행 중 요청', () => {
   call('request.close', as('박서연'), { id });
   assert.strictEqual(call('request.inbox', as('이준호')).data.items.length, 1);
 });
+test('request.result: 시간이 모자란 사람도 대상 수에 넣는다(연수를 골라 만든 예전 조사)', () => {
+  const t = setup();
+  t.store.append('필수연수', { 이름: '학교안전교육', 대상직종: '전체', 주기: '1', 필요시간: '900', 찾는낱말: '학교안전', 꾸러미: '' });
+  t.addCert({ 아이디: '오세훈', 연결연수: '학교안전교육', 이수일: '2026-06-01', 시간: '600' });
+  const id = t.make({ cond: {}, survey: { course: '학교안전교육', from: '2026-01-01', to: '2026-12-31' } }).data.request.id;
+  const d = t.call('request.result', t.as('박서연'), { id }).data;
+  assert.strictEqual(d.rows.find((r) => r.id === '오세훈').state, '시간 부족');
+  assert.deepStrictEqual(d.summary, { done: 0, total: 6 });
+});

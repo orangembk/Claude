@@ -35,7 +35,7 @@ test('꾸러미 이수증 한 장이 주제에 적힌 연수를 모두 채운다
   const s = plain(core.packageStatus(courses, rows, teacher, Y2026));
   assert.deepStrictEqual(s, { state: '이수', done: 16, total: 16, missing: [], date: '2026-03-22' });
   const j = plain(core.judgeCourse(course('학교폭력'), rows, teacher, Y2026));
-  assert.deepStrictEqual(j, { state: '이수', date: '2026-03-22', minutes: 1500, certNo: 'N-1', via: '꾸러미', certId: rows[0].번호, short: false });
+  assert.deepStrictEqual(j, { state: '이수', date: '2026-03-22', minutes: 1500, certNo: 'N-1', via: '꾸러미', certId: rows[0].번호, total: null, need: null });
 });
 test('주제에 없는 연수는 빠진 연수로 센다', () => {
   const s = plain(core.packageStatus(courses, [pack({ 주제: T2025 })], teacher, Y2026));
@@ -78,11 +78,46 @@ test('주기가 2년인 연수는 지난해 이수증도 인정한다', () => {
   assert.strictEqual(core.judgeCourse(c, [cert({ 연결연수: '심폐소생술', 이수일: '2025-06-01', 시간: '240' })], teacher, Y2026).state, '이수');
   assert.strictEqual(core.judgeCourse(c, [cert({ 연결연수: '심폐소생술', 이수일: '2024-06-01', 시간: '240' })], teacher, Y2026).state, '미이수');
 });
-test('시간이 모자라면 이수로 보되 표시한다(개별 이수증만)', () => {
-  const j = core.judgeCourse(course('심폐소생술'), [cert({ 연결연수: '심폐소생술', 시간: '120' })], teacher, Y2026);
+test('필요시간이 있는 연수는 주기 안 이수증의 시간을 더한다', () => {
+  const c = course('심폐소생술');
+  const rows = [
+    cert({ 연결연수: '심폐소생술', 이수일: '2025-06-01', 시간: '120', 이수번호: 'A-1' }),
+    cert({ 연결연수: '심폐소생술', 이수일: '2026-04-01', 시간: '120', 이수번호: 'A-2' }),
+  ];
+  const j = core.judgeCourse(c, rows, teacher, Y2026);
   assert.strictEqual(j.state, '이수');
-  assert.strictEqual(j.short, true);
-  assert.strictEqual(core.judgeCourse(course('심폐소생술'), [cert({ 연결연수: '심폐소생술', 시간: '' })], teacher, Y2026).short, false);
+  assert.strictEqual(j.total, 240);
+  assert.strictEqual(j.need, 240);
+  assert.strictEqual(j.date, '2026-04-01');
+  assert.strictEqual(j.certNo, 'A-2');
+});
+test('더한 시간이 모자라면 시간 부족', () => {
+  const c = course('심폐소생술');
+  const j = core.judgeCourse(c, [cert({ 연결연수: '심폐소생술', 시간: '120' })], teacher, Y2026);
+  assert.strictEqual(j.state, '시간 부족');
+  assert.strictEqual(j.total, 120);
+  assert.strictEqual(j.need, 240);
+  assert.strictEqual(j.date, '2026-03-22');
+  // 주기 밖 이수증, 남의 이수증, 확인하지 않은 이수증은 더하지 않는다
+  const more = [
+    cert({ 연결연수: '심폐소생술', 시간: '120' }),
+    cert({ 연결연수: '심폐소생술', 이수일: '2024-06-01', 시간: '120' }),
+    cert({ 연결연수: '심폐소생술', 아이디: '박서연', 시간: '120' }),
+    cert({ 연결연수: '심폐소생술', 시간: '120', 확인: '' }),
+  ];
+  assert.strictEqual(core.judgeCourse(c, more, teacher, Y2026).total, 120);
+});
+test('시간을 모르는 이수증이 있으면 이수로 본다', () => {
+  const j = core.judgeCourse(course('심폐소생술'), [cert({ 연결연수: '심폐소생술', 시간: '' })], teacher, Y2026);
+  assert.strictEqual(j.state, '이수');
+  assert.strictEqual(j.total, null);
+});
+test('꾸러미 이수증이 덮는 연수는 시간을 따지지 않는다', () => {
+  const store = makeMemStore({ 필수연수: [{ 이름: '인성', 대상직종: '교원', 주기: '1', 필요시간: '600', 찾는낱말: '인성', 꾸러미: 'TRUE' }] });
+  const c = core.listCourses(store)[0];
+  const j = core.judgeCourse(c, [pack({})], teacher, Y2026);
+  assert.strictEqual(j.state, '이수');
+  assert.strictEqual(j.total, null);
 });
 test('근거가 둘이면 이수일이 늦은 것을 쓴다', () => {
   const rows = [pack({ 이수일: '2026-03-22' }), cert({ 연결연수: '인성', 이수일: '2026-10-05', 이수번호: 'N-9' })];
@@ -92,5 +127,5 @@ test('근거가 둘이면 이수일이 늦은 것을 쓴다', () => {
 });
 test('미이수 결과의 모양', () => {
   assert.deepStrictEqual(plain(core.judgeCourse(course('인성'), [], teacher, Y2026)),
-    { state: '미이수', date: '', minutes: null, certNo: '', via: '', certId: '', short: false });
+    { state: '미이수', date: '', minutes: null, certNo: '', via: '', certId: '', total: null, need: null });
 });

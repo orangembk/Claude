@@ -50,17 +50,27 @@ function certCovers_(row, course) {
   return String(row['연결연수'] || '').trim() === course.name;
 }
 
+// 필요시간이 있는 연수는 주기 안에 받은 개별 이수증의 시간을 더해서 본다(여러 해에 나눠 듣는 연수).
+// 꾸러미 이수증이 덮는 연수와, 시간을 알 수 없는 이수증이 낀 경우는 시간을 따지지 않고 이수로 본다.
 function judgeCourse(course, certRows, person, period) {
-  var result = { state: '미이수', date: '', minutes: null, certNo: '', via: '', certId: '', short: false };
+  var result = { state: '미이수', date: '', minutes: null, certNo: '', via: '', certId: '', total: null, need: null };
   if (!courseAppliesTo(course, person.jobType)) {
     result.state = '해당 없음';
     return result;
   }
+  result.need = course.minutes;
   var from = shiftYears_(period.from, -(course.cycleYears - 1));
   var best = null;
+  var byPackage = false;
+  var unknown = false;
+  var sum = 0;
   certRows.forEach(function (row) {
     if (!certIsUsable_(row, person, from, period.to) || !certCovers_(row, course)) return;
     if (!best || row['이수일'] > best['이수일']) best = row;
+    if (toBool(row['꾸러미'])) { byPackage = true; return; }
+    var m = parseInt(row['시간'], 10);
+    if (m >= 0) sum += m;
+    else unknown = true;
   });
   if (!best) return result;
   var minutes = parseInt(best['시간'], 10);
@@ -70,8 +80,34 @@ function judgeCourse(course, certRows, person, period) {
   result.certNo = String(best['이수번호'] || '');
   result.via = toBool(best['꾸러미']) ? '꾸러미' : '개별';
   result.certId = String(best['번호'] || '');
-  result.short = course.minutes !== null && result.via === '개별' && result.minutes !== null && result.minutes < course.minutes;
+  if (course.minutes !== null && !byPackage && !unknown) {
+    result.total = sum;
+    if (sum < course.minutes) result.state = '시간 부족';
+  }
   return result;
+}
+
+// 꾸러미 밖 연수의 전 교직원 현황. 남에게 보이는 것은 이수 여부·이수일·더한 시간뿐이다.
+function coursesStatus(courses, certRows, staff, period) {
+  var extra = courses.filter(function (c) { return !c.inPackage; });
+  var rows = [];
+  if (extra.length) {
+    staff.forEach(function (person) {
+      if (person.status === '사용 중지' || person.status === '미발급') return;
+      rows.push({
+        id: person.id,
+        jobType: person.jobType,
+        cells: extra.map(function (course) {
+          var j = judgeCourse(course, certRows, person, period);
+          return { state: j.state, date: j.date, total: j.total };
+        }),
+      });
+    });
+  }
+  return {
+    courses: extra.map(function (c) { return { name: c.name, cycleYears: c.cycleYears, minutes: c.minutes }; }),
+    rows: rows,
+  };
 }
 
 // 본인 직종에 해당하는 연수만, 기준표 순서로.
