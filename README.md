@@ -8,6 +8,7 @@
 
 - 설계서: [docs/superpowers/specs/2026-12-18-school-collection-app-design.md](docs/superpowers/specs/2026-12-18-school-collection-app-design.md)
 - 설치 안내(관리자용): [docs/install.md](docs/install.md)
+- 사용 설명서(교직원·관리자용, 파워포인트): [docs/취합함_사용설명서.pptx](docs/취합함_사용설명서.pptx)
 
 ## 폴더
 
