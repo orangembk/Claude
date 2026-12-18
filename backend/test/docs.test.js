@@ -68,7 +68,7 @@ test('설치 안내에 2단계-나로 올리는 순서와 확인표가 있다', 
   ['새 취합 요청', '현황 엑셀', '서식에 채워', '이수증 묶음', '받아 간 기록', '요청', '요청대상', '열람기록'].forEach((word) => {
     assert.ok(section.includes(word), word + ' 이(가) 2단계-나 절에 없습니다');
   });
-  ['## 10. 확인표', '## 11. 문제가 생기면', '## 12. 주의'].forEach((h) => assert.ok(guide.includes(h), h));
+  ['## 10. 파일 취합으로 올릴 때', '## 11. 확인표', '## 12. 문제가 생기면', '## 13. 주의'].forEach((h) => assert.ok(guide.includes(h), h));
   execFileSync('node', [path.join(root, 'backend/build.mjs')]);
   assert.match(read('backend/dist/Code.gs'), /^function 설치_4_엑셀권한\(/m);
   assert.ok(read('README.md').includes('2단계-나로 올릴 때'));

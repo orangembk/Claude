@@ -61,7 +61,19 @@ App.showHome = function () {
       inboxBody.appendChild(App.el('div', { class: 'card empty', text: '아직 받은 요청이 없습니다.' }));
       return;
     }
-    inboxBody.appendChild(App.el('ul', { class: 'request-list', role: 'list' }, items.map(function (item) {
+    inboxBody.appendChild(App.el('ul', { class: 'request-list', role: 'list' }, items.map(function (item, i) {
+      if (item.kind === '파일') {
+        return App.el('li', { class: 'card pad request-item inbox-item' }, [
+          App.el('div', { class: 'row between' }, [
+            App.el('strong', { class: 'inbox-title', text: item.title }),
+            item.late ? App.el('span', { class: 'pill pill-warn', text: '기한 지남' }) : null,
+          ]),
+          App.el('p', { class: 'hint', text: item.maker + ' · 기한 ' + dueText(item.due) }),
+          App.el('p', { class: 'sub', text: '파일 취합 · ' + (item.max === 1 ? '한 개' : item.max + '개까지') }),
+          item.notice ? App.el('p', { class: 'notice-text', text: item.notice }) : null,
+          App.fileInboxBody(item, i),
+        ]);
+      }
       var action = item.state === '이수' ? App.el('p', { class: 'inbox-done', text: '이수 확인됨' + (item.date ? ' (' + item.date + ')' : '') })
         : item.state === '해당 없음' ? App.el('p', { class: 'sub', text: '내 직종은 해당 없음' })
         : App.el('div', { class: 'row' }, [App.el('a', { class: 'btn btn-primary', href: '#certs', text: '이수증 올리기' })]);

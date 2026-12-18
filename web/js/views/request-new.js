@@ -1,6 +1,6 @@
-// 새 취합 요청: 대상을 고르고 확인할 연수를 정한다. 값이 맞는지는 서버가 다시 확인한다.
+// 새 취합 요청: 종류를 고르고 대상을 정한다(연수 이수 조사, 파일 취합). 값이 맞는지는 서버가 다시 확인한다.
 App.showRequestNew = function () {
-  var header = App.pageHeader('새 취합 요청', '대상을 고르고 확인할 연수를 정하면, 쌓인 이수증으로 이수 여부를 바로 볼 수 있습니다.');
+  var header = App.pageHeader('새 취합 요청', '연수 이수 조사는 쌓인 이수증으로 이수 여부를 바로 보여 주고, 파일 취합은 대상자에게 파일을 받아 모읍니다.');
   var error = App.notice('error');
   var body = App.el('div', { class: 'stack' }, [App.el('p', { class: 'sub', text: '불러오는 중입니다.' })]);
   App.render(App.shell('new', [header, error, body]));
@@ -18,10 +18,12 @@ App.showRequestNew = function () {
 
   function draw(options) {
     // ── 종류 ──
+    var kindCourse = radio('rq-kind', 'rq-kind-course', '연수 이수 조사', { checked: true });
+    var kindFile = radio('rq-kind', 'rq-kind-file', '파일 취합');
     var kinds = App.el('fieldset', { class: 'group' }, [
       App.el('legend', { class: 'sr-only', text: '종류' }),
-      radio('rq-kind', 'rq-kind-course', '연수 이수 조사', { checked: true }).wrap,
-      radio('rq-kind', 'rq-kind-file', '파일 취합', { disabled: true }, App.el('span', { class: 'tag', text: '준비 중' })).wrap,
+      kindCourse.wrap,
+      kindFile.wrap,
       radio('rq-kind', 'rq-kind-table', '표 입력 취합', { disabled: true }, App.el('span', { class: 'tag', text: '준비 중' })).wrap,
     ]);
 
@@ -118,6 +120,31 @@ App.showRequestNew = function () {
     ]);
     copies.addEventListener('change', function () { reasonBox.hidden = !copies.checked; });
 
+    var courseSection = section('확인할 연수', [
+      word.wrap,
+      wordHint,
+      App.el('div', { class: 'form-grid' }, [from.wrap, to.wrap]),
+      App.el('p', { class: 'hint', text: '이 기간 안에 이수한 것만 이수로 봅니다. 여러 해에 걸쳐 시간을 채우는 연수는 기간을 그만큼 넓혀 주세요.' }),
+      App.el('div', { class: 'narrow-field' }, [need.wrap]),
+    ]);
+    var copiesSection = section('이수증 사본', [
+      App.el('label', { class: 'check-row', for: 'rq-copies' }, [copies, App.el('span', { text: '이수증 사본도 받기' })]),
+      App.el('p', { class: 'hint', text: '켜지 않으면 이수 여부와 이수일만 보고, 이수증 파일은 받을 수 없습니다.' }),
+      reasonBox,
+    ]);
+
+    // ── 낼 파일(파일 취합) ──
+    var maxSelect = App.el('select', { id: 'rq-max', class: 'input select' }, [1, 2, 3, 4, 5].map(function (n) {
+      return App.el('option', { value: n, text: n === 1 ? '한 개' : n + '개까지' });
+    }));
+    var formFile = App.el('input', { id: 'rq-form', class: 'file-input', type: 'file', accept: App.FILE_ACCEPT });
+    var fileSection = section('낼 파일', [
+      App.el('div', { class: 'field narrow-field' }, [App.el('label', { for: 'rq-max', text: '한 사람이 낼 파일 수' }), maxSelect]),
+      App.el('p', { class: 'hint', text: '한 개로 하면 다시 낼 때 앞의 파일을 바꿉니다.' }),
+      App.el('div', { class: 'field' }, [App.el('label', { for: 'rq-form', text: '양식 파일 (선택)' }), formFile]),
+      App.el('p', { class: 'hint', text: '붙여 두면 대상자가 양식을 받아 작성한 뒤 냅니다. 한글, PDF, 엑셀, 워드, 파워포인트, 사진, ZIP · 10MB까지' }),
+    ]);
+
     var submit = App.el('button', { class: 'btn btn-primary', type: 'submit', text: '요청 만들기' });
     var form = App.el('form', { class: 'stack', novalidate: true, 'aria-label': '새 취합 요청' }, [
       section('종류', [kinds]),
@@ -136,45 +163,56 @@ App.showRequestNew = function () {
         list,
         App.el('div', { class: 'field narrow-field' }, [App.el('label', { for: 'rq-add', text: '사람 더하기' }), adder]),
       ]),
-      section('확인할 연수', [
-        word.wrap,
-        wordHint,
-        App.el('div', { class: 'form-grid' }, [from.wrap, to.wrap]),
-        App.el('p', { class: 'hint', text: '이 기간 안에 이수한 것만 이수로 봅니다. 여러 해에 걸쳐 시간을 채우는 연수는 기간을 그만큼 넓혀 주세요.' }),
-        App.el('div', { class: 'narrow-field' }, [need.wrap]),
-      ]),
-      section('이수증 사본', [
-        App.el('label', { class: 'check-row', for: 'rq-copies' }, [copies, App.el('span', { text: '이수증 사본도 받기' })]),
-        App.el('p', { class: 'hint', text: '켜지 않으면 이수 여부와 이수일만 보고, 이수증 파일은 받을 수 없습니다.' }),
-        reasonBox,
-      ]),
+      courseSection,
+      fileSection,
+      copiesSection,
       App.el('div', { class: 'row end' }, [submit]),
     ]);
+    function showKind() {
+      var file = kindFile.input.checked;
+      courseSection.hidden = file;
+      copiesSection.hidden = file;
+      fileSection.hidden = !file;
+    }
+    kindCourse.input.addEventListener('change', showKind);
+    kindFile.input.addEventListener('change', showKind);
+    showKind();
     form.addEventListener('submit', function (event) {
       event.preventDefault();
       error.set('');
-      var name = word.input.value.trim();
-      var problem = title.input.value.trim() === '' ? '' // 제목은 서버가 알려 준다
-        : name === '' ? '확인할 연수 이름을 적어 주세요.'
-        : name.replace(/\s+/g, '').length < 2 || name.length > 30 ? '연수 이름은 2자 이상 30자 이하로 적어 주세요.' : '';
-      if (problem) {
-        error.set(problem);
-        if (error.scrollIntoView) error.scrollIntoView({ block: 'center' });
-        return;
-      }
-      submit.disabled = true;
-      App.api.call('request.create', {
-        kind: '연수', title: title.input.value, notice: notice.value, due: due.input.value, cond: cond,
-        survey: { course: '', keyword: name, from: from.input.value, to: to.input.value, hours: need.input.value },
-        copies: copies.checked, reason: copies.checked ? reason.input.value : '',
-      }).then(function (data) {
-        location.hash = '#request/' + data.request.id;
-      }).catch(function (err) {
+      function failed(err) {
         submit.disabled = false;
         if (err.code === 'AUTH') return;
         error.set(err.message);
         if (error.scrollIntoView) error.scrollIntoView({ block: 'center' });
-      });
+      }
+      function send(payload) {
+        App.api.call('request.create', payload).then(function (data) { location.hash = '#request/' + data.request.id; }).catch(failed);
+      }
+      var base = { title: title.input.value, notice: notice.value, due: due.input.value, cond: cond };
+      if (kindFile.input.checked) {
+        var picked = formFile.files && formFile.files[0];
+        var fileProblem = picked ? App.fileProblem(picked) : '';
+        if (fileProblem) return failed({ message: '양식 파일: ' + fileProblem });
+        submit.disabled = true;
+        var setup = { max: Number(maxSelect.value) };
+        if (!picked) return send(Object.assign(base, { kind: '파일', file: setup }));
+        return App.readBase64(picked).then(function (base64) {
+          setup.form = { fileName: picked.name, mimeType: picked.type, base64: base64 };
+          send(Object.assign(base, { kind: '파일', file: setup }));
+        }).catch(failed);
+      }
+      var name = word.input.value.trim();
+      var problem = title.input.value.trim() === '' ? '' // 제목은 서버가 알려 준다
+        : name === '' ? '확인할 연수 이름을 적어 주세요.'
+        : name.replace(/\s+/g, '').length < 2 || name.length > 30 ? '연수 이름은 2자 이상 30자 이하로 적어 주세요.' : '';
+      if (problem) return failed({ message: problem });
+      submit.disabled = true;
+      send(Object.assign(base, {
+        kind: '연수',
+        survey: { course: '', keyword: name, from: from.input.value, to: to.input.value, hours: need.input.value },
+        copies: copies.checked, reason: copies.checked ? reason.input.value : '',
+      }));
     });
 
     body.textContent = '';

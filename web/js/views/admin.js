@@ -156,7 +156,7 @@ App.showAdmin = function () {
       error, done,
       App.el('div', { class: 'form-grid' }, [school.wrap, start.wrap]),
       App.el('label', { class: 'check-row', for: 'set-public' }, [open, '법정꾸러미 현황 공개']),
-      App.el('p', { class: 'hint', text: '끄면 법정꾸러미 현황과 연수 현황을 관리자만 봅니다.' }),
+      App.el('p', { class: 'hint', text: '끄면 법정꾸러미 현황을 관리자만 봅니다.' }),
       App.el('div', { class: 'row end' }, [button]),
     ]));
   }

@@ -177,3 +177,11 @@ button, input, select { font-family: inherit; font-size: inherit; }
 .inbox-done { font-weight: 600; color: var(--accent); }
 
 .cell-sub { margin-top: 4px; font-weight: 400; white-space: nowrap; }
+
+/* 파일 취합: 낸 파일 목록과 끌어다 놓는 자리 */
+.file-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.file-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.file-name { min-width: 0; overflow-wrap: anywhere; }
+.file-drop { padding: 12px; border: 1px dashed var(--line, #c9ced6); border-radius: 10px; }
+.row.tight { gap: 6px; flex-wrap: nowrap; }
+.t .file-row { flex-wrap: nowrap; justify-content: flex-start; gap: 12px; }

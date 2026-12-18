@@ -807,7 +807,7 @@ test('준비 중인 종류는 고를 수 없다', async () => {
   const { page, context } = await open();
   await enter(page, '박서연', '4821');
   await openNew(page);
-  assert.strictEqual(await page.getByLabel(/파일 취합/).isDisabled(), true);
+  assert.strictEqual(await page.getByLabel(/파일 취합/).isDisabled(), false);
   assert.strictEqual(await page.getByLabel(/표 입력 취합/).isDisabled(), true);
   assert.strictEqual(await page.getByLabel('연수 이수 조사').isChecked(), true);
   await context.close();
@@ -1266,5 +1266,114 @@ test('필요 시간에 잘못된 값을 적으면 안내가 보인다', async ()
   await page.getByLabel('필요 시간').fill('-3');
   await page.getByRole('button', { name: '요청 만들기' }).click();
   await alertText(page).filter({ hasText: '필요 시간은 비워 두거나 0보다 큰 숫자로 적어 주세요.' }).waitFor();
+  await context.close();
+});
+
+// ── 파일 취합 ──
+const anyFile = (name, text) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(text) });
+async function makeFileRequest(page, opts) {
+  const o = Object.assign({ title: '현장체험학습 계획서 제출', max: 1 }, opts || {});
+  await openNew(page);
+  await page.getByLabel('파일 취합').check();
+  assert.strictEqual(await page.getByLabel('연수 이름').isVisible(), false);
+  await page.getByLabel('제목').fill(o.title);
+  await group(page, '직종').getByLabel('교원').check();
+  await targetCount(page, 4).waitFor();
+  if (o.max !== 1) await page.getByLabel('한 사람이 낼 파일 수').selectOption(String(o.max));
+  if (o.form) await page.getByLabel('양식 파일 (선택)').setInputFiles(o.form);
+  await page.getByRole('button', { name: '요청 만들기' }).click();
+  await heading(page, o.title).waitFor();
+  await page.locator('tr[data-id]').first().waitFor();
+}
+const fileCard = (page, title) => inbox(page).locator('.inbox-item', { hasText: title });
+async function handIn(card, file) {
+  await card.getByLabel('낼 파일').setInputFiles(file);
+  await card.getByRole('button', { name: /파일 내기|다시 내기/ }).click();
+}
+
+test('파일 취합을 만들고 대상자가 내면 결과에서 받는다', async () => {
+  const { page, context, errors } = await open();
+  await enter(page, '박서연', '4821');
+  await makeFileRequest(page, { form: anyFile('계획서 양식.hwpx', '양식 내용') });
+  await page.getByText('파일 취합', { exact: true }).waitFor();
+  await summary(page, '낸 사람 0명 / 대상 4명').waitFor();
+  assert.strictEqual(await page.locator('tr[data-id]').count(), 4);
+  assert.strictEqual(await page.getByRole('button', { name: '현황 엑셀 받기' }).count(), 0);
+  await logout(page);
+
+  await enter(page, '이준호', '5550');
+  const card = fileCard(page, '현장체험학습 계획서 제출');
+  await card.getByText('파일 취합 · 한 개').waitFor();
+  const [form] = await Promise.all([page.waitForEvent('download'), card.getByRole('button', { name: '양식 받기' }).click()]);
+  assert.strictEqual(form.suggestedFilename(), '계획서 양식.hwpx');
+  assert.strictEqual(fs.readFileSync(await form.path()).toString(), '양식 내용');
+  await handIn(card, anyFile('3학년 계획서.hwpx', '계획서 내용'));
+  await card.getByText('3학년 계획서.hwpx').waitFor();
+  await card.locator('.inbox-done', { hasText: '냄' }).waitFor();
+  await page.reload();
+  await fileCard(page, '현장체험학습 계획서 제출').getByText('3학년 계획서.hwpx').waitFor();
+  await logout(page);
+
+  await reenter(page, '박서연');
+  await openRequests(page);
+  await page.getByRole('link', { name: '현장체험학습 계획서 제출' }).click();
+  await summary(page, '낸 사람 1명 / 대상 4명').waitFor();
+  const row = resultRow(page, '이준호');
+  assert.strictEqual((await row.locator('.pill').textContent()).trim(), '냄');
+  const [one] = await Promise.all([page.waitForEvent('download'), row.getByRole('button', { name: '받기' }).click()]);
+  assert.strictEqual(one.suggestedFilename(), '3학년 계획서.hwpx');
+  assert.strictEqual(fs.readFileSync(await one.path()).toString(), '계획서 내용');
+  const [zip] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '전체 묶음 받기' }).click()]);
+  assert.strictEqual(zip.suggestedFilename(), '현장체험학습 계획서 제출_제출파일.zip');
+  assert.strictEqual(fs.readFileSync(await zip.path()).subarray(0, 2).toString(), 'PK');
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('낸 파일은 다시 내면 바뀌고, 지울 수 있다', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  await makeFileRequest(page);
+  await page.getByRole('button', { name: '전체 묶음 받기' }).click();
+  await page.getByText('아직 낸 파일이 없습니다.').waitFor();
+  await goHome(page);
+  const card = fileCard(page, '현장체험학습 계획서 제출');
+  await handIn(card, anyFile('바이러스.exe', 'x'));
+  await card.getByRole('alert').filter({ hasText: '한글, PDF, 엑셀, 워드, 파워포인트, 사진(JPG, PNG), ZIP 파일만 올릴 수 있습니다.' }).waitFor();
+  await handIn(card, anyFile('처음.pdf', '1'));
+  await card.getByText('처음.pdf').waitFor();
+  await handIn(card, anyFile('고친 것.pdf', '2'));
+  await card.getByText('고친 것.pdf').waitFor();
+  assert.strictEqual(await card.getByText('처음.pdf').count(), 0);
+  await card.getByRole('button', { name: '지우기' }).click();
+  await card.getByText('고친 것.pdf').waitFor({ state: 'detached' });
+  assert.strictEqual(await card.locator('.inbox-done').count(), 0);
+  await context.close();
+});
+test('여러 개 내는 요청은 정한 수까지 낸다', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  await makeFileRequest(page, { max: 2 });
+  await goHome(page);
+  const card = fileCard(page, '현장체험학습 계획서 제출');
+  await card.getByText('파일 취합 · 2개까지').waitFor();
+  await handIn(card, anyFile('하나.pdf', '1'));
+  await card.getByText('하나.pdf').waitFor();
+  await handIn(card, anyFile('둘.pdf', '2'));
+  await card.getByText('둘.pdf').waitFor();
+  await card.getByText('하나.pdf').waitFor();
+  await handIn(card, anyFile('셋.pdf', '3'));
+  await card.getByRole('alert').filter({ hasText: '파일은 2개까지 낼 수 있습니다.' }).waitFor();
+  await context.close();
+});
+test('좁은 화면(390px)에서 파일 취합 화면이 가로로 넘치지 않는다', async () => {
+  const { page, context } = await open(undefined, { width: 390, height: 844 });
+  await enter(page, '김하늘', '0123');
+  await makeFileRequest(page, { form: anyFile('아주 긴 이름의 현장체험학습 계획서 양식 파일입니다.hwpx', '양식') });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  await goHome(page);
+  const card = fileCard(page, '현장체험학습 계획서 제출');
+  await handIn(card, anyFile('아주 긴 이름의 현장체험학습 계획서 제출 파일입니다 최종 진짜 최종.hwpx', '1'));
+  await card.locator('.inbox-done').waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
   await context.close();
 });

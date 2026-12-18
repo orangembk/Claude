@@ -1,4 +1,4 @@
-// 요청 결과: 대상자별 이수 여부. 만든 사람과 관리자만 볼 수 있고, 그 확인은 서버가 한다.
+// 요청 결과: 대상자별 이수 여부(연수 이수 조사) 또는 낸 파일(파일 취합). 만든 사람과 관리자만 볼 수 있고, 그 확인은 서버가 한다.
 App.showRequestResult = function (id) {
   var pageKey = 'request/' + id;
   var error = App.notice('error');
@@ -18,7 +18,8 @@ App.showRequestResult = function (id) {
     head.appendChild(App.el('div', { class: 'row' }, [App.el('h1', { text: request.title }), App.requestStatePill(request)]));
     head.appendChild(App.el('p', { class: 'lead', text: App.requestKindLabel(request) }));
 
-    var facts = [
+    var filePart = request.kind === '파일' ? App.fileResultParts(data, function (message) { error.set(message); }) : null;
+    var facts = filePart ? filePart.facts : [
       ['기한', request.due],
       ['이수 기간', request.survey.from + ' ~ ' + request.survey.to],
       request.survey.minutes ? ['필요 시간', App.hoursText(request.survey.minutes) + '시간'] : null,
@@ -31,6 +32,7 @@ App.showRequestResult = function (id) {
       App.el('dl', { class: 'facts' }, facts.filter(Boolean).map(function (pair) {
         return App.el('div', {}, [App.el('dt', { text: pair[0] }), App.el('dd', { text: pair[1] })]);
       })),
+      filePart && filePart.formButton ? App.el('div', { class: 'row' }, [filePart.formButton]) : null,
     ]);
 
     // ── 버튼과 그 자리에서 묻기 ──
@@ -61,12 +63,12 @@ App.showRequestResult = function (id) {
       },
     });
     var buttons = App.el('div', { class: 'row' }, [
-      excelButton,
+      filePart ? filePart.bundleButton : excelButton,
       open ? App.el('button', { class: 'btn', type: 'button', text: '대상 고치기', 'aria-expanded': 'false', onclick: function (event) { toggleEditor(event.currentTarget); } }) : null,
       open ? App.el('button', {
         class: 'btn', type: 'button', text: '마감하기',
         onclick: function () {
-          confirmHere('정말 마감할까요? 마감하면 대상을 고칠 수 없습니다.', function () {
+          confirmHere(filePart ? '정말 마감할까요? 마감하면 대상을 고칠 수 없고, 파일을 더 낼 수 없습니다.' : '정말 마감할까요? 마감하면 대상을 고칠 수 없습니다.', function () {
             App.api.call('request.close', { id: id }).then(function () { ok.set('요청을 마감했습니다.'); return load(); }).catch(fail);
           });
         },
@@ -74,7 +76,7 @@ App.showRequestResult = function (id) {
       App.el('button', {
         class: 'btn btn-danger', type: 'button', text: '삭제',
         onclick: function () {
-          confirmHere('정말 삭제할까요? 되돌릴 수 없습니다.', function () {
+          confirmHere(filePart ? '정말 삭제할까요? 받은 파일도 함께 지워지고 되돌릴 수 없습니다.' : '정말 삭제할까요? 되돌릴 수 없습니다.', function () {
             App.api.call('request.delete', { id: id }).then(function () { location.hash = '#requests'; }).catch(fail);
           });
         },
@@ -143,6 +145,14 @@ App.showRequestResult = function (id) {
     ]);
 
     body.textContent = '';
+    if (filePart) {
+      [info, buttons].concat(filePart.extra, [ask, editor,
+        App.el('p', { class: 'summary', role: 'status', text: filePart.summary }),
+        filePart.table,
+        App.el('p', { class: 'hint', text: filePart.hint }),
+      ]).forEach(function (node) { if (node) body.appendChild(node); });
+      return;
+    }
     [info, buttons, ask, editor,
       App.el('p', { class: 'summary', role: 'status', text: '이수 ' + data.summary.done + '명 / 대상 ' + data.summary.total + '명' }),
       table,
