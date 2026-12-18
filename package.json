@@ -1,0 +1,10 @@
+{
+  "name": "chwihap",
+  "private": true,
+  "description": "학교 취합 앱 (취합함)",
+  "scripts": {
+    "test": "node --test \"backend/test/*.test.js\"",
+    "test:e2e": "node --test \"web/test/*.test.js\"",
+    "build": "node backend/build.mjs"
+  }
+}
