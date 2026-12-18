@@ -12,4 +12,6 @@ const parts = files.map((f) => `// ===== ${f} =====\n` + readFileSync(join(here,
 const out = '// 취합함 뒷단 — 이 파일은 자동으로 만들어집니다. 직접 고치지 마세요.\n\n' + parts.join('\n');
 mkdirSync(join(here, 'dist'), { recursive: true });
 writeFileSync(join(here, 'dist', 'Code.gs'), out);
+// 다른 학교가 깃허브에서 바로 복사해 갈 수 있게 저장소에도 같은 파일을 둔다.
+writeFileSync(join(here, '..', 'docs', 'Code.gs'), out);
 console.log('backend/dist/Code.gs', out.length, 'bytes');

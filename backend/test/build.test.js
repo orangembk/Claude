@@ -156,3 +156,11 @@ test('합친 파일에 2단계-나 코드가 순서대로 들어 있다', () => 
   assert.strictEqual(at.every((x) => x !== -1), true);
   assert.deepStrictEqual(at, at.slice().sort((a, b) => a - b));
 });
+test('저장소에 올려 둔 docs/Code.gs는 지금 코드로 만든 것과 같다', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.join(__dirname, '..', '..');
+  require('node:child_process').execFileSync('node', [path.join(root, 'backend/build.mjs')]);
+  assert.strictEqual(fs.readFileSync(path.join(root, 'docs', 'Code.gs'), 'utf8'), fs.readFileSync(path.join(root, 'backend', 'dist', 'Code.gs'), 'utf8'));
+  assert.ok(fs.readFileSync(path.join(root, 'docs', 'install.md'), 'utf8').includes('docs/Code.gs'));
+});
