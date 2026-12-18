@@ -243,7 +243,7 @@ App.showAdmin = function () {
       App.el('section', { class: 'stack-s', 'aria-labelledby': 'adm-set-title' }, [App.el('h2', { id: 'adm-set-title', text: '설정' }), settingsHolder]),
       App.el('section', { class: 'stack-s', 'aria-labelledby': 'adm-ai-title' }, [
         App.el('h2', { id: 'adm-ai-title', text: '공문 자동 읽기' }),
-        App.el('p', { class: 'hint', text: 'Claude API 키를 넣으면 새 취합 요청에서 공문(PDF·hwpx)을 올려 제목·기한·칸 같은 초안을 채울 수 있습니다. AI에는 공문 내용만 보내고, 교직원 명단·학생 명렬·이수 자료는 보내지 않습니다. 쓴 만큼 Claude 요금이 나옵니다.' }),
+        App.el('p', { class: 'hint', text: 'Claude API 키를 넣으면 새 취합 요청에서 공문(PDF·한글·odt)을 올려 제목·기한·칸 같은 초안을 채울 수 있습니다. AI에는 공문 내용만 보내고, 교직원 명단·학생 명렬·이수 자료는 보내지 않습니다. 쓴 만큼 Claude 요금이 나옵니다.' }),
         aiHolder,
       ]),
       App.el('section', { class: 'stack-s', 'aria-labelledby': 'adm-access-title' }, [

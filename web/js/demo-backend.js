@@ -3,7 +3,7 @@
 (function () {
   var DATA_KEY = 'chwihap.demo';
   var FILES_KEY = 'chwihap.demo.files';
-  var CORE = ['util.js', 'password.js', 'accounts.js', 'auth.js', 'settings.js', 'certparse.js', 'courses.js', 'status.js', 'certs.js', 'targets.js', 'requests.js', 'survey.js', 'xlsx.js', 'template.js', 'bundle.js', 'filereq.js', 'tablereq.js', 'notice.js', 'router.js'];
+  var CORE = ['util.js', 'password.js', 'accounts.js', 'auth.js', 'settings.js', 'certparse.js', 'courses.js', 'status.js', 'certs.js', 'targets.js', 'requests.js', 'survey.js', 'xlsx.js', 'template.js', 'bundle.js', 'filereq.js', 'tablereq.js', 'hwp.js', 'notice.js', 'router.js'];
 
   // 동기 SHA-256 (UTF-8 입력, hex 출력). Web Crypto는 비동기라 core가 쓸 수 없다.
   var K = [];
@@ -107,6 +107,10 @@
   };
 
   var files = {
+    odtContent: function (base64) {
+      var text = plainText(base64);
+      return text === '' ? null : '<text:p>' + text.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</text:p>';
+    },
     hwpxSections: function (base64) {
       var text = plainText(base64);
       return text === '' ? null : ['<hp:p><hp:t>' + text.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</hp:t></hp:p>'];

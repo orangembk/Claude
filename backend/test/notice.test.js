@@ -111,10 +111,41 @@ test('hwpx 공문은 글자만 뽑아 보낸다', () => {
   assert.strictEqual(JSON.stringify(content).includes('hp:'), false);
 });
 
+test('hwp 공문은 글자만 뽑아 보낸다', () => {
+  const t = on();
+  const base64 = require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures', 'gongmun.hwp')).toString('base64');
+  const r = t.call('notice.read', t.as('박서연'), { fileName: '공문.hwp', mimeType: '', base64 });
+  assert.strictEqual(r.ok, true);
+  const content = t.ai.sent[0].messages[0].content;
+  assert.strictEqual(content[0].type, 'text');
+  assert.ok(content[0].text.includes('제목: 체육복 치수 조사 안내\n'));
+  assert.strictEqual(Object.keys(t.files.items).length, 0);
+});
+
+test('암호가 걸린 hwp는 보내지 않고 알린다', () => {
+  const t = on();
+  const buf = require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures', 'gongmun.hwp'));
+  buf[buf.indexOf('HWP Document File') + 36] |= 2;
+  const r = t.call('notice.read', t.as('박서연'), { fileName: '공문.hwp', mimeType: '', base64: buf.toString('base64') });
+  assert.match(r.error.message, /암호가 걸렸거나 배포용/);
+  assert.strictEqual(t.ai.sent.length, 0);
+});
+
+test('odt 공문은 글자만 뽑아 보낸다', () => {
+  const t = on();
+  const r = t.call('notice.read', t.as('박서연'), { fileName: '공문.odt', mimeType: '', base64: b64('ODT:<text:p>제목: 급식 메뉴 조사</text:p><text:p>끝.</text:p>') });
+  assert.strictEqual(r.ok, true);
+  assert.ok(t.ai.sent[0].messages[0].content[0].text.includes('제목: 급식 메뉴 조사\n끝.'));
+  const bad = t.call('notice.read', t.as('박서연'), { fileName: '공문.odt', mimeType: '', base64: b64('zip 아님') });
+  assert.match(bad.error.message, /글자를 찾지 못했습니다/);
+});
+
 test('PDF·hwpx가 아니거나 너무 크거나 글자가 없으면 보내지 않는다', () => {
   const t = on();
-  const hwp = t.call('notice.read', t.as('박서연'), { fileName: '공문.hwp', mimeType: '', base64: b64('x') });
-  assert.match(hwp.error.message, /PDF 또는 hwpx/);
+  const docx = t.call('notice.read', t.as('박서연'), { fileName: '공문.docx', mimeType: '', base64: b64('x') });
+  assert.match(docx.error.message, /PDF, 한글\(hwp·hwpx\), odt 파일만/);
+  const text = t.call('notice.read', t.as('박서연'), { fileName: '공문.hwp', mimeType: '', base64: b64('한글 파일 아님') });
+  assert.match(text.error.message, /글자를 찾지 못했습니다/);
   const big = t.call('notice.read', t.as('박서연'), { fileName: '공문.pdf', mimeType: '', base64: 'A'.repeat(14000004) });
   assert.match(big.error.message, /10MB/);
   const empty = t.call('notice.read', t.as('박서연'), { fileName: '공문.pdf', mimeType: '', base64: '' });

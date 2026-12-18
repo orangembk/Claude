@@ -187,7 +187,7 @@ App.showRequestNew = function () {
       showKind();
     }
     function noticeSection() {
-      var picker = App.el('input', { id: 'rq-doc', class: 'file-input', type: 'file', accept: '.pdf,.hwpx', 'aria-describedby': 'rq-doc-hint' });
+      var picker = App.el('input', { id: 'rq-doc', class: 'file-input', type: 'file', accept: '.pdf,.hwp,.hwpx,.odt', 'aria-describedby': 'rq-doc-hint' });
       var readError = App.notice('error');
       var readDone = App.notice('ok');
       var readButton = App.el('button', { class: 'btn', type: 'button', text: '읽어 오기' });
@@ -201,7 +201,7 @@ App.showRequestNew = function () {
         readError.set('');
         readDone.set('');
         if (!file) return stop('공문 파일을 먼저 골라 주세요.');
-        if (!/\.(pdf|hwpx)$/i.test(file.name)) return stop('공문은 PDF 또는 hwpx 파일만 읽을 수 있습니다. hwp 파일은 한글에서 PDF로 저장해 올려 주세요.');
+        if (!/\.(pdf|hwp|hwpx|odt)$/i.test(file.name)) return stop('공문은 PDF, 한글(hwp·hwpx), odt 파일만 읽을 수 있습니다.');
         if (file.size > 10485760) return stop('파일이 10MB보다 큽니다. 더 작은 파일로 올려 주세요.');
         if (file.size === 0) return stop('파일 내용이 비어 있습니다. 다시 골라 주세요.');
         readButton.disabled = true;
@@ -221,7 +221,7 @@ App.showRequestNew = function () {
         App.el('h2', { id: 'rq-doc-title', text: '공문에서 읽어 오기 (선택)' }),
         App.el('p', { class: 'sub', text: '공문 파일을 올리면 AI가 읽어서 아래 칸을 초안으로 채웁니다. 요청은 저절로 만들어지지 않습니다.' }),
         App.el('div', { class: 'field' }, [App.el('label', { for: 'rq-doc', text: '공문 파일' }), picker]),
-        App.el('p', { id: 'rq-doc-hint', class: 'hint', text: 'PDF 또는 hwpx · 10MB까지. 공문 내용은 AI(Claude)로 보내지고, 여기에는 저장되지 않습니다. 개인 정보가 든 공문은 올리지 마세요.' }),
+        App.el('p', { id: 'rq-doc-hint', class: 'hint', text: 'PDF, 한글(hwp·hwpx), odt · 10MB까지. 공문 내용은 AI(Claude)로 보내지고, 여기에는 저장되지 않습니다. 개인 정보가 든 공문은 올리지 마세요.' }),
         App.el('div', { class: 'row' }, [readButton]),
         readError, readDone,
       ]);

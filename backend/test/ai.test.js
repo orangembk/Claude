@@ -98,3 +98,15 @@ test('hwpxSections: 압축을 풀어 본문 XML을 차례대로 준다', () => {
   assert.deepStrictEqual(Array.from(files.hwpxSections(Buffer.from('압축').toString('base64'))), ['영', '둘', '열']);
   assert.strictEqual(files.hwpxSections(Buffer.from('아님').toString('base64')), null);
 });
+
+test('odtContent: 압축을 풀어 content.xml을 준다', () => {
+  const drive = makeFakeDrive();
+  const blob = (name, text) => ({ getName: () => name, getDataAsString: () => text });
+  drive.globals.Utilities.unzip = (b) => {
+    if (Buffer.from(b.bytes).toString() !== '압축') throw new Error('not zip');
+    return [blob('mimetype', 'x'), blob('styles.xml', 's'), blob('content.xml', '<text:p>본문</text:p>')];
+  };
+  const files = loadCore(['files.js'], drive.globals).makeDriveFiles();
+  assert.strictEqual(files.odtContent(Buffer.from('압축').toString('base64')), '<text:p>본문</text:p>');
+  assert.strictEqual(files.odtContent(Buffer.from('아님').toString('base64')), null);
+});

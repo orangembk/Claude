@@ -283,6 +283,19 @@ function makeDriveFiles(lock) {
       });
     },
 
+    // odt(압축 파일)를 풀어 본문(content.xml)을 돌려준다. 풀지 못하면 null. 드라이브에는 아무것도 저장하지 않는다.
+    odtContent: function (base64) {
+      try {
+        var found = null;
+        Utilities.unzip(Utilities.newBlob(Utilities.base64Decode(base64), 'application/zip', '공문.zip')).forEach(function (blob) {
+          if (blob.getName() === 'content.xml') found = blob.getDataAsString('UTF-8');
+        });
+        return found;
+      } catch (e) {
+        return null;
+      }
+    },
+
     // hwpx(압축 파일)를 풀어 본문 XML(Contents/section0.xml, section1.xml …)을 차례대로 돌려준다. 풀지 못하면 null.
     // 드라이브에는 아무것도 저장하지 않는다.
     hwpxSections: function (base64) {

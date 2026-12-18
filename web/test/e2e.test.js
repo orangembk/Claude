@@ -1624,8 +1624,10 @@ test('읽지 못한 공문은 안내가 보이고 직접 적어 만들 수 있�
   await openNew(page);
   await noticeBox(page).getByRole('button', { name: '읽어 오기' }).click();
   await noticeBox(page).getByRole('alert').filter({ hasText: '공문 파일을 먼저 골라 주세요.' }).waitFor();
-  await readNotice(page, noticeFile('공문.hwp', '옛 한글'));
-  await noticeBox(page).getByRole('alert').filter({ hasText: '공문은 PDF 또는 hwpx 파일만 읽을 수 있습니다.' }).waitFor();
+  await readNotice(page, noticeFile('공문.docx', '워드'));
+  await noticeBox(page).getByRole('alert').filter({ hasText: '공문은 PDF, 한글(hwp·hwpx), odt 파일만 읽을 수 있습니다.' }).waitFor();
+  await readNotice(page, noticeFile('공문.hwp', '한글 파일이 아닌 글자'));
+  await noticeBox(page).getByRole('alert').filter({ hasText: '공문에서 글자를 찾지 못했습니다.' }).waitFor();
   await page.getByLabel('제목').fill('직접 적은 제목');
   await readNotice(page, noticeFile('공문.pdf', '오류'));
   await noticeBox(page).getByRole('alert').filter({ hasText: 'AI가 지금 바쁩니다.' }).waitFor();
@@ -1643,5 +1645,21 @@ test('좁은 화면(390px)에서 공문 자동 읽기 화면이 가로로 넘치
   await readNotice(page, noticeFile('체육복 공문.hwpx', '체육복 치수를 조사합니다'));
   await readDone(page).waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  await context.close();
+});
+test('hwp와 odt 공문도 읽어 온다', async () => {
+  const { page, context, errors } = await open();
+  await enter(page, '김하늘', '0123');
+  await turnOnAi(page);
+  await openNew(page);
+  const hwp = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '..', 'backend', 'test', 'fixtures', 'gongmun.hwp'));
+  await readNotice(page, { name: '체육복 공문.hwp', mimeType: 'application/x-hwp', buffer: hwp });
+  await readDone(page).waitFor();
+  assert.strictEqual(await page.getByLabel('제목').inputValue(), '체육복 치수 조사');
+  await readNotice(page, noticeFile('연수 공문.odt', '심폐소생술 연수 이수 현황 제출'));
+  await page.getByLabel('연수 이름').waitFor();
+  await readDone(page).waitFor();
+  assert.strictEqual(await page.getByLabel('연수 이름').inputValue(), '심폐소생술');
+  assert.deepStrictEqual(errors, []);
   await context.close();
 });

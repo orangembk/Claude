@@ -1,7 +1,8 @@
-// 공문 자동 읽기. 올린 공문(PDF·hwpx)을 Claude에 보내 새 취합 요청의 초안을 받는다.
+// 공문 자동 읽기. 올린 공문(PDF·hwp·hwpx·odt)을 Claude에 보내 새 취합 요청의 초안을 받는다.
 // AI에는 공문 내용과 오늘 날짜, 직종 이름만 보낸다. 교직원 이름·명단, 학생 명렬, 이수 자료는 보내지 않는다.
 // 올린 공문은 드라이브에 저장하지 않는다. API 키는 ai(비밀 보관함)만 알고, 여기서는 읽지 않는다.
 
+var NOTICE_EXTS_ = ['pdf', 'hwp', 'hwpx', 'odt'];
 var NOTICE_MODELS_ = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'];
 var NOTICE_OFF_ = '공문 자동 읽기가 꺼져 있습니다. 직접 적어 주세요.';
 var NOTICE_FAILED_ = '공문을 읽지 못했습니다. 직접 적어 주세요.';
@@ -43,21 +44,31 @@ function aiClear(store, ai) {
   return ok(aiStatus_(store, ai));
 }
 
+// 꼬리표를 걷어 낸 글자를 줄 단위로 다듬는다(줄 안의 빈칸은 하나로, 빈 줄은 뺀다).
+function xmlLines_(marked) {
+  var out = [];
+  String(marked).replace(/<[^>]*>/g, '')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&')
+    .split('\n').forEach(function (line) {
+      var t = line.replace(/[ \t\r]+/g, ' ').trim();
+      if (t !== '') out.push(t);
+    });
+  return out;
+}
+
 // hwpx 본문 XML에서 글자만 뽑는다. 문단마다 줄을 바꾼다.
 function hwpxText_(sections) {
   var out = [];
   (sections || []).forEach(function (xml) {
-    var s = String(xml || '')
-      .replace(/<\/hp:p>/g, '\n')
-      .replace(/<hp:(tab|lineBreak)\b[^>]*\/?>/g, ' ')
-      .replace(/<[^>]*>/g, '')
-      .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
-    s.split('\n').forEach(function (line) {
-      var t = line.replace(/[ \t\r]+/g, ' ').trim();
-      if (t !== '') out.push(t);
-    });
+    out = out.concat(xmlLines_(String(xml || '').replace(/<\/hp:p>/g, '\n').replace(/<hp:(tab|lineBreak)\b[^>]*\/?>/g, ' ')));
   });
   return out.join('\n');
+}
+
+// odt의 content.xml에서 글자만 뽑는다. 문단·제목마다 줄을 바꾼다.
+function odtText_(xml) {
+  if (xml === null || xml === undefined) return '';
+  return xmlLines_(String(xml).replace(/<\/text:(p|h)>/g, '\n').replace(/<text:line-break\b[^>]*\/?>/g, '\n').replace(/<text:(tab|s)\b[^>]*\/?>/g, ' ')).join('\n');
 }
 
 function noticeSchema_() {
@@ -179,7 +190,7 @@ function noticeRead(store, platform, files, ai, payload) {
   if (!ai || !ai.hasKey()) return fail('INVALID', NOTICE_OFF_);
   var p = payload !== null && typeof payload === 'object' ? payload : {};
   var ext = fileExt_(text_(p.fileName, 100));
-  if (ext !== 'pdf' && ext !== 'hwpx') return fail('INVALID', '공문은 PDF 또는 hwpx 파일만 읽을 수 있습니다. hwp 파일은 한글에서 PDF로 저장해 올려 주세요.');
+  if (NOTICE_EXTS_.indexOf(ext) === -1) return fail('INVALID', '공문은 PDF, 한글(hwp·hwpx), odt 파일만 읽을 수 있습니다.');
   var bytes = base64Bytes_(p.base64);
   if (bytes <= 0) return fail('INVALID', '파일 내용이 비어 있습니다. 다시 골라 주세요.');
   if (bytes > MAX_FILE_BYTES) return fail('INVALID', '파일이 10MB보다 큽니다. 더 작은 파일로 올려 주세요.');
@@ -188,7 +199,14 @@ function noticeRead(store, platform, files, ai, payload) {
   if (ext === 'pdf') {
     document = { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: p.base64 } };
   } else {
-    var text = hwpxText_(files.hwpxSections(p.base64));
+    var text;
+    if (ext === 'hwp') {
+      var hwp = hwpText_(base64ToBytes_(p.base64));
+      if (hwp.locked) return fail('INVALID', '암호가 걸렸거나 배포용으로 만든 한글 파일은 읽지 못합니다. PDF로 저장해 올리거나 직접 적어 주세요.');
+      text = hwp.text;
+    } else {
+      text = ext === 'hwpx' ? hwpxText_(files.hwpxSections(p.base64)) : odtText_(files.odtContent(p.base64));
+    }
     if (text === '') return fail('INVALID', NOTICE_NO_TEXT_);
     document = { type: 'text', text: '<공문>\n' + text.slice(0, NOTICE_MAX_CHARS_) + '\n</공문>' };
   }
