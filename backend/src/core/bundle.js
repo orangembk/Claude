@@ -67,7 +67,7 @@ function bundlePlan(store, platform, files, requestRow) {
 
 // 사본을 받을 수 있는 요청인지. {error: 응답} 또는 {row}.
 function bundleRequest_(store, user, id) {
-  var requestRow = findRequest_(store, user, id);
+  var requestRow = findSurvey_(store, user, id);
   if (!requestRow) return { error: fail('NOT_FOUND', REQUEST_NOT_FOUND_) };
   if (!toBool(requestRow['사본'])) return { error: fail('FORBIDDEN', NO_COPIES_) };
   return { row: requestRow };

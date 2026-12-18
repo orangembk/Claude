@@ -112,7 +112,7 @@ function loadTemplate_(files, payload) {
 }
 
 function readTemplate(store, platform, files, user, payload) {
-  if (!findRequest_(store, user, payload.id)) return fail('NOT_FOUND', REQUEST_NOT_FOUND_);
+  if (!findSurvey_(store, user, payload.id)) return fail('NOT_FOUND', REQUEST_NOT_FOUND_);
   var loaded = loadTemplate_(files, payload);
   if (loaded.error) return loaded.error;
   var guess = guessTemplate(loaded.rows);
@@ -131,7 +131,7 @@ function wholeNumber_(value, max) {
 }
 
 function fillTemplate(store, platform, files, user, payload) {
-  var requestRow = findRequest_(store, user, payload.id);
+  var requestRow = findSurvey_(store, user, payload.id);
   if (!requestRow) return fail('NOT_FOUND', REQUEST_NOT_FOUND_);
   var loaded = loadTemplate_(files, payload);
   if (loaded.error) return loaded.error;

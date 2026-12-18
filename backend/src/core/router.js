@@ -162,7 +162,7 @@ var ACTIONS = {
   },
   'request.create': {
     auth: true,
-    run: function (c) { return createRequest(c.store, c.platform, c.user, c.payload); },
+    run: function (c) { return createRequest(c.store, c.platform, c.user, c.payload, c.files); },
   },
   'request.mine': {
     auth: true,
@@ -182,7 +182,7 @@ var ACTIONS = {
   },
   'request.delete': {
     auth: true,
-    run: function (c) { return deleteRequest(c.store, c.user, c.payload.id); },
+    run: function (c) { return deleteRequest(c.store, c.user, c.payload.id, c.files); },
   },
   'request.result': {
     auth: true,
@@ -211,6 +211,30 @@ var ACTIONS = {
   'request.bundle.get': {
     auth: true,
     run: function (c) { return bundleGet(c.store, c.platform, c.files, c.user, c.payload); },
+  },
+  'request.file.submit': {
+    auth: true,
+    run: function (c) { return submitFile(c.store, c.platform, c.files, c.user, c.payload); },
+  },
+  'request.file.remove': {
+    auth: true,
+    run: function (c) { return removeSubmittedFile(c.store, c.files, c.user, c.payload); },
+  },
+  'request.file.get': {
+    auth: true,
+    run: function (c) { return getSubmittedFile(c.store, c.files, c.user, c.payload); },
+  },
+  'request.file.form': {
+    auth: true,
+    run: function (c) { return getFormFile(c.store, c.files, c.user, c.payload.id); },
+  },
+  'request.file.bundle.list': {
+    auth: true,
+    run: function (c) { return fileBundleList(c.store, c.platform, c.files, c.user, c.payload.id); },
+  },
+  'request.file.bundle.get': {
+    auth: true,
+    run: function (c) { return fileBundleGet(c.store, c.platform, c.files, c.user, c.payload); },
   },
   'access.mine': {
     auth: true,

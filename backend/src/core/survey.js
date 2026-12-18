@@ -103,6 +103,7 @@ function publicSurveyRow_(row) {
 function requestResult(store, platform, user, id) {
   var requestRow = findRequest_(store, user, id);
   if (!requestRow) return fail('NOT_FOUND', REQUEST_NOT_FOUND_);
+  if (requestRow['종류'] === '파일') return fileResult(store, platform, requestRow);
   var rows = surveyRows(store, platform, requestRow);
   return ok({
     request: toRequest(requestRow, rows.length),
@@ -123,7 +124,9 @@ function requestInbox(store, platform, user) {
   var certRows = null;
   var items = [];
   store.readAll(TAB_REQUESTS).forEach(function (row) {
-    if (!mine[row['번호']] || row['상태'] === '마감' || row['종류'] !== '연수') return;
+    if (!mine[row['번호']] || row['상태'] === '마감') return;
+    if (row['종류'] === '파일') { items.push(fileInboxItem_(store, row, user, today)); return; }
+    if (row['종류'] !== '연수') return;
     if (certRows === null) certRows = store.readAll(TAB_CERTS);
     var survey = surveyOf_(row);
     var course = courses.filter(function (c) { return c.name === survey.course; })[0] || null;

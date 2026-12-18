@@ -29,7 +29,7 @@ function surveyOf_(row) {
 }
 
 function toRequest(row, targetCount) {
-  return {
+  var out = {
     id: String(row['번호'] || ''),
     kind: String(row['종류'] || ''),
     title: String(row['제목'] || ''),
@@ -44,6 +44,17 @@ function toRequest(row, targetCount) {
     status: row['상태'] === '마감' ? '마감' : '진행',
     targetCount: targetCount,
   };
+  if (out.kind === '파일') {
+    var setup = fileSetupOf_(row);
+    out.file = { max: setup.max, formName: setup.form ? setup.form.fileName : '' };
+  }
+  return out;
+}
+
+// 만든 사람이나 관리자가 보는 연수 조사 줄. 다른 종류의 요청이면 없는 것처럼 답한다.
+function findSurvey_(store, user, id) {
+  var row = findRequest_(store, user, id);
+  return row && row['종류'] === '연수' ? row : null;
 }
 
 // 만든 사람이나 관리자에게만 줄을 돌려준다. 그 밖에는 없는 것처럼 답한다.
@@ -107,26 +118,34 @@ function cleanSurvey_(store, raw) {
   return { value: value };
 }
 
-function createRequest(store, platform, user, payload) {
-  if (payload.kind !== '연수') return fail('INVALID', '아직 준비 중인 종류입니다.');
+function createRequest(store, platform, user, payload, files) {
+  var kind = payload.kind;
+  if (kind !== '연수' && kind !== '파일') return fail('INVALID', '아직 준비 중인 종류입니다.');
   var title = text_(payload.title, 101);
   if (title === '' || title.length > 100) return fail('INVALID', '제목을 100자 안으로 적어 주세요.');
   var notice = String(payload.notice === null || payload.notice === undefined ? '' : payload.notice).normalize('NFC').trim();
   if (notice.length > 2000) return fail('INVALID', '안내문은 2000자까지 적을 수 있습니다.');
   var due = text_(payload.due, 10);
   if (!isRealDate_(due) || due < todayKst_(platform.now())) return fail('INVALID', '기한은 오늘 이후 날짜로 골라 주세요.');
-  var survey = cleanSurvey_(store, payload.survey);
+  var survey = kind === '연수' ? cleanSurvey_(store, payload.survey) : { value: {} };
   if (survey.error) return fail('INVALID', survey.error);
-  var copies = payload.copies === true;
+  var copies = kind === '연수' && payload.copies === true;
   var reason = copies ? text_(payload.reason, 201) : '';
   if (copies && (reason.length < 5 || reason.length > 200)) return fail('INVALID', '이수증 사본을 받으려면 사유를 5자 이상 200자 이하로 적어 주세요.');
   var cond = cleanCond(payload.cond);
   var ids = resolveTargets(listStaff(store, platform.now()), cond);
   if (ids.length === 0) return fail('INVALID', NO_TARGETS_);
 
+  var requestId = platform.randomHex(6);
+  var setup = survey;
+  if (kind === '파일') {
+    // 다른 값이 모두 맞은 뒤에 양식 파일을 보관한다.
+    setup = prepareFileRequest_(files, requestId, title, payload.file);
+    if (setup.error) return fail('INVALID', setup.error);
+  }
   var row = {
-    '번호': platform.randomHex(6), '종류': '연수', '제목': title, '안내': notice, '만든이': user.id,
-    '만든때': platform.now().toISOString(), '기한': due, '대상조건': JSON.stringify(cond), '설정': JSON.stringify(survey.value),
+    '번호': requestId, '종류': kind, '제목': title, '안내': notice, '만든이': user.id,
+    '만든때': platform.now().toISOString(), '기한': due, '대상조건': JSON.stringify(cond), '설정': JSON.stringify(setup.value),
     '사본': copies ? 'TRUE' : 'FALSE', '사유': reason, '상태': '진행',
   };
   store.append(TAB_REQUESTS, row);
@@ -172,9 +191,10 @@ function closeRequest(store, user, id) {
 }
 
 // 받은 기록(열람기록)은 요청을 지워도 남긴다.
-function deleteRequest(store, user, id) {
+function deleteRequest(store, user, id, files) {
   var row = findRequest_(store, user, id);
   if (!row) return fail('NOT_FOUND', REQUEST_NOT_FOUND_);
+  if (row['종류'] === '파일') removeFileRequestData_(store, files, row);
   store.remove(TAB_TARGETS, '요청', row['번호']);
   store.remove(TAB_REQUESTS, '번호', row['번호']);
   return ok({});

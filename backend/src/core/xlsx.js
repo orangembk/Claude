@@ -150,7 +150,7 @@ function minutesText_(minutes) {
 }
 
 function requestExcel(store, platform, user, id) {
-  var requestRow = findRequest_(store, user, id);
+  var requestRow = findSurvey_(store, user, id);
   if (!requestRow) return fail('NOT_FOUND', REQUEST_NOT_FOUND_);
   var label = surveyOf_(requestRow).label;
   var rows = [['이름', '직종', '부서', '연수명', '이수일', '시간', '이수번호', '이수 여부']];

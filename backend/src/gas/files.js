@@ -152,6 +152,15 @@ function makeDriveFiles(lock) {
       }, trash);
     },
 
+    // 요청으로 받은 파일과 양식: "취합함/요청/<요청번호_제목>/" 같은, 넘겨받은 경로의 폴더에 둔다.
+    saveIn: function (parts, fileName, mimeType, base64) {
+      var path = parts.map(function (part) { return String(part).replace(/[\/\\]/g, '_'); });
+      return outsideLock(function () {
+        var blob = Utilities.newBlob(Utilities.base64Decode(base64), mimeType, fileName);
+        return folderFor(path).createFile(blob).getId();
+      }, trash);
+    },
+
     extractText: function (fileId) {
       return outsideLock(function () { return convertToText(fileId); });
     },

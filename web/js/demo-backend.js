@@ -3,7 +3,7 @@
 (function () {
   var DATA_KEY = 'chwihap.demo';
   var FILES_KEY = 'chwihap.demo.files';
-  var CORE = ['util.js', 'password.js', 'accounts.js', 'auth.js', 'settings.js', 'certparse.js', 'courses.js', 'status.js', 'certs.js', 'targets.js', 'requests.js', 'survey.js', 'xlsx.js', 'template.js', 'bundle.js', 'router.js'];
+  var CORE = ['util.js', 'password.js', 'accounts.js', 'auth.js', 'settings.js', 'certparse.js', 'courses.js', 'status.js', 'certs.js', 'targets.js', 'requests.js', 'survey.js', 'xlsx.js', 'template.js', 'bundle.js', 'filereq.js', 'router.js'];
 
   // 동기 SHA-256 (UTF-8 입력, hex 출력). Web Crypto는 비동기라 core가 쓸 수 없다.
   var K = [];
@@ -83,6 +83,11 @@
       fileItems[id] = { fileName: fileName, mimeType: mimeType, base64: base64 };
       return id;
     },
+    saveIn: function (parts, fileName, mimeType, base64) {
+      var id = 'demo-' + platform.randomHex(6);
+      fileItems[id] = { fileName: fileName, mimeType: mimeType, base64: base64 };
+      return id;
+    },
     extractText: function (fileId) {
       var item = fileItems[fileId];
       if (!item) return '';
@@ -151,6 +156,7 @@
       이수증: [],
       요청: [],
       요청대상: [],
+      제출파일: [],
       열람기록: [],
     };
     issueAccounts(store, platform);

@@ -56,7 +56,7 @@ test('request.create: 잘못된 입력은 까닭을 알려 준다', () => {
   assert.strictEqual(msg({ survey: { course: '아동학대', from: '2026-12-31', to: '2026-01-01' } }), '이수 기간을 2026-01-01처럼 적고, 시작이 끝보다 뒤가 되지 않게 해 주세요.');
   assert.strictEqual(msg({ survey: { course: '아동학대', from: '올해', to: '2026-01-01' } }), '이수 기간을 2026-01-01처럼 적고, 시작이 끝보다 뒤가 되지 않게 해 주세요.');
   assert.strictEqual(msg({ copies: true, reason: '제출용' }), '이수증 사본을 받으려면 사유를 5자 이상 200자 이하로 적어 주세요.');
-  assert.strictEqual(msg({ kind: '파일' }), '아직 준비 중인 종류입니다.');
+  assert.strictEqual(msg({ kind: '표' }), '아직 준비 중인 종류입니다.');
   assert.strictEqual(store.tabs['요청'].length, 0);
   assert.strictEqual(store.tabs['요청대상'].length, 0);
 });

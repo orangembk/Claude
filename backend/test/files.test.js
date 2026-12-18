@@ -186,3 +186,11 @@ test('sheetFill: =로 시작하는 값은 작은따옴표를 붙여 글자로 �
   assert.ok(files.sheetFill('서식.xlsx', Buffer.from('x').toString('base64'), [{ row: 0, col: 0, value: '=1+1' }, { row: 1, col: 0, value: "'따옴표" }]));
   assert.deepStrictEqual(drive.written.map((c) => [c.value, c.formula]), [['=1+1', false], ["'따옴표", false]]);
 });
+test('saveIn: 넘겨받은 경로의 폴더에 저장하고, 경로의 빗금은 밑줄로 바꾼다', () => {
+  const { drive, files } = setup();
+  const id = files.saveIn(['취합함', '요청', 'ab12_계획서/제출'], '계획서.hwpx', 'application/octet-stream', b64('내용'));
+  const id2 = files.saveIn(['취합함', '요청', 'ab12_계획서/제출'], '둘째.pdf', 'application/pdf', b64('2'));
+  assert.strictEqual(drive.pathOf(drive.nodes[id]), '취합함/요청/ab12_계획서_제출/계획서.hwpx');
+  assert.strictEqual(drive.nodes[id].parent, drive.nodes[id2].parent);
+  assert.strictEqual(Buffer.from(drive.nodes[id].bytes).toString(), '내용');
+});
