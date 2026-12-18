@@ -1,3 +1,6 @@
 {
-  "macheon": { "name": "마천초등학교", "endpoint": "" }
+  "macheon": {
+    "name": "마천초등학교",
+    "endpoint": "https://script.google.com/macros/s/AKfycbwpKeFfXNPCiHrTLTVar10X9167-gZnW4q6RoINcCRG8GKsVo8zea3LJx75sQW0Pwtg/exec"
+  }
 }

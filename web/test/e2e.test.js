@@ -86,7 +86,12 @@ test('토큰이 망가지면 로그인 화면으로 돌아간다', async () => {
   await context.close();
 });
 test('학교 주소가 없으면 안내가 보인다', async () => {
-  const { page, context } = await open('?s=macheon');
+  // 저장소의 schools.json에는 실제 주소가 들어 있으므로, 주소가 빈 목록을 흉내 낸다.
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  await page.route('**/schools.json', (route) => route.fulfill({ json: { macheon: { name: '시험초등학교', endpoint: '' } } }));
+  await page.goto(server.url + '/web/index.html?s=macheon');
   await page.getByText('아직 뒷단 주소가 등록되지 않았습니다.').waitFor();
   assert.strictEqual(await page.getByRole('button', { name: '로그인' }).count(), 0);
   await context.close();
