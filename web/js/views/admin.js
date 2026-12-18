@@ -128,7 +128,7 @@ App.showAdmin = function () {
   }
 
   function drawSettings(settings) {
-    var school = App.field('set-school', '학교 이름', { value: settings.schoolName });
+    var school = App.field('set-school', '학교 이름', { value: settings.schoolName || App.state.schoolBase || '' });
     var start = App.field('set-start', '기준 연도 시작일', { value: settings.yearStart, placeholder: '01-01', 'aria-describedby': 'set-start-hint' });
     start.wrap.appendChild(App.el('p', { id: 'set-start-hint', class: 'hint', text: '월-일로 적습니다. 예: 01-01, 학년도 기준이면 03-01' }));
     var open = App.el('input', { id: 'set-public', type: 'checkbox', class: 'check' });

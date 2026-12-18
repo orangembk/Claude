@@ -43,6 +43,7 @@
 
   // 연습용 화면은 학교 이름 뒤에 표시를 붙여 실제 자료와 헷갈리지 않게 한다.
   App.setSchoolName = function (name) {
+    App.state.schoolBase = name;
     App.state.schoolName = name + (App.state.demo ? ' (연습용)' : '');
   };
 

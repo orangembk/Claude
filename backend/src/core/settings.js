@@ -2,7 +2,8 @@
 
 var TAB_SETTINGS = '설정';
 var SETTING_DEFS = {
-  schoolName: { label: '학교이름', type: 'text', fallback: '마천초등학교' },
+  // 학교 이름이 비어 있으면 화면은 앱에 등록한 학교 이름(web/schools.json)을 보여 준다.
+  schoolName: { label: '학교이름', type: 'text', fallback: '' },
   yearStart: { label: '기준연도시작', type: 'text', fallback: '01-01' },
   packagePublic: { label: '꾸러미공개', type: 'bool', fallback: true },
   aiEnabled: { label: 'AI사용', type: 'bool', fallback: false },

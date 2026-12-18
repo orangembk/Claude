@@ -1663,3 +1663,28 @@ test('hwp와 odt 공문도 읽어 온다', async () => {
   assert.deepStrictEqual(errors, []);
   await context.close();
 });
+test('뒷단에 학교 이름이 비어 있으면 등록한 학교 이름을 보여 주고 설정 칸에도 채워 둔다', async () => {
+  const data = {
+    me: { user: { id: '김하늘', jobType: '교원', dept: '교무부', grade: '3', role: '담임', isAdmin: true, mustChangePassword: false }, settings: { schoolName: '' } },
+    'request.inbox': { items: [] },
+    'admin.staff.list': { staff: [] },
+    'settings.get': { schoolName: '', yearStart: '01-01', packagePublic: true, aiEnabled: false, aiModel: 'claude-haiku-5-5' },
+    'admin.ai.status': { on: false, model: 'claude-haiku-5-5', models: ['claude-haiku-5-5'] },
+    'admin.access.list': { rows: [] },
+  };
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  page.setDefaultTimeout(5000);
+  await page.addInitScript(() => { try { sessionStorage.setItem('chwihap.token', 't'); localStorage.setItem('chwihap.token', 't'); } catch (e) { /* 넘어감 */ } });
+  await page.route('**/schools.json', (route) => route.fulfill({ json: { sihom: { name: '시험초등학교', endpoint: ENDPOINT } } }));
+  await page.route(ENDPOINT, (route) => {
+    const body = JSON.parse(route.request().postData());
+    const found = data[body.action];
+    return route.fulfill({ headers: { 'Access-Control-Allow-Origin': '*' }, json: found ? { ok: true, data: found } : { ok: true, data: {} } });
+  });
+  await page.goto(server.url + '/web/index.html?s=sihom#admin');
+  await heading(page, '명단과 설정').waitFor();
+  assert.strictEqual(await page.locator('.side-school').textContent(), '시험초등학교');
+  assert.strictEqual(await page.getByLabel('학교 이름').inputValue(), '시험초등학교');
+  await context.close();
+});

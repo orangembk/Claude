@@ -125,3 +125,13 @@ test('remove: 붙어 있는 줄은 한 번에 지운다', () => {
   assert.deepStrictEqual(ss.sheets.요청대상.data, [H, line('a', '1'), line('a', '5')]);
   assert.strictEqual(ss.sheets.요청대상.deleteCalls, 2);
 });
+test('새로 설치하면 학교 이름은 비어 있고, 이미 적힌 이름은 그대로 둔다', () => {
+  const fresh = makeFakeSpreadsheet({});
+  core.ensureTabs(fresh);
+  const row = (ss) => plain(core.makeSheetStore(ss).readAll('설정')).filter((r) => r.항목 === '학교이름');
+  assert.deepStrictEqual(row(fresh), [{ 항목: '학교이름', 값: '' }]);
+  assert.strictEqual(core.getSettings(core.makeSheetStore(fresh)).schoolName, '');
+  const used = makeFakeSpreadsheet({ 설정: [['항목', '값'], ['학교이름', '가상초등학교']] });
+  core.ensureTabs(used);
+  assert.deepStrictEqual(row(used), [{ 항목: '학교이름', 값: '가상초등학교' }]);
+});
