@@ -116,3 +116,33 @@ function makeFakeSpreadsheet(tabs) {
 }
 
 module.exports.makeFakeSpreadsheet = makeFakeSpreadsheet;
+
+// 메모리 Files 구현. extractText는 setText로 정해 둔 글자를 돌려준다.
+function makeMemFiles(textById) {
+  const items = {};
+  const texts = Object.assign({}, textById || {});
+  let nextText = '';
+  let failNext = false;
+  let seq = 0;
+  return {
+    items,
+    setText: (text) => { nextText = text; },
+    failExtract: () => { failNext = true; },
+    save: (ownerId, fileName, mimeType, base64) => {
+      const id = 'f' + (++seq);
+      items[id] = { ownerId, fileName, mimeType, base64 };
+      return id;
+    },
+    extractText: (fileId) => {
+      if (failNext) { failNext = false; throw new Error('글자 뽑기 실패'); }
+      return fileId in texts ? texts[fileId] : nextText;
+    },
+    read: (fileId) => {
+      const it = items[fileId];
+      return it ? { fileName: it.fileName, mimeType: it.mimeType, base64: it.base64 } : null;
+    },
+    remove: (fileId) => { delete items[fileId]; },
+  };
+}
+
+module.exports.makeMemFiles = makeMemFiles;
