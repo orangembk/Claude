@@ -1,0 +1,49 @@
+// 웹앱 입구와 설치용 함수. 이 스크립트는 "취합함 자료" 스프레드시트에 붙어서 돈다.
+
+function jsonOut_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet() {
+  return jsonOut_(ok({ service: '취합함' }));
+}
+
+function doPost(e) {
+  var request;
+  try {
+    request = JSON.parse(e.postData.contents);
+  } catch (err) {
+    return jsonOut_(fail('UNKNOWN_ACTION'));
+  }
+  // 여러 사람이 동시에 써도 시트 줄이 섞이지 않게 한 번에 한 요청만 처리한다.
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(20000);
+  } catch (err) {
+    return jsonOut_(fail('SERVER', '지금 사용하는 사람이 많습니다. 잠시 뒤 다시 시도해 주세요.'));
+  }
+  try {
+    return jsonOut_(handle(request, makeSheetStore(SpreadsheetApp.getActiveSpreadsheet()), makeGasPlatform()));
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// 설치 3번: 필요한 탭과 머리글을 만든다. 여러 번 실행해도 안전하다.
+function 설치_1_시트준비() {
+  ensureTabs(SpreadsheetApp.getActiveSpreadsheet());
+}
+
+// 설치 4번: 교직원 탭 2행의 사람을 관리자로 만들고 계정을 발급한다.
+function 설치_2_관리자만들기() {
+  var spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  ensureTabs(spreadsheet);
+  var store = makeSheetStore(spreadsheet);
+  var first = store.readAll('교직원').filter(function (r) { return normalizeId(r['아이디']) !== ''; })[0];
+  var alreadyIssued = first && (first['상태'] === '사용' || first['상태'] === '중지');
+  if (!first || (!alreadyIssued && !normalizeLast4(first['전화뒷자리']))) {
+    throw new Error('교직원 탭 2행에 관리자 이름과 전화뒷자리를 먼저 적어 주세요.');
+  }
+  store.update('교직원', '아이디', first['아이디'], { '관리자': 'TRUE' });
+  if (!alreadyIssued) issueAccounts(store, makeGasPlatform());
+}

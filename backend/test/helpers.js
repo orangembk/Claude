@@ -67,3 +67,52 @@ function makePlatform(opts) {
 }
 
 module.exports = { loadCore, makeMemStore, makePlatform };
+
+// 2차원 배열로 된 가짜 스프레드시트. 앱스 스크립트 Sheet API 중 sheets.js가 쓰는 것만 흉내 낸다.
+function makeFakeSpreadsheet(tabs) {
+  const sheets = {};
+  const makeSheet = (name, grid) => {
+    const data = grid.map((r) => r.slice());
+    const rawWrites = [];
+    // 실제 시트처럼: 작은따옴표로 시작하는 문자열은 따옴표를 뺀 글자 그대로 저장된다.
+    const store = (v) => { rawWrites.push(v); return typeof v === 'string' && v.charAt(0) === "'" ? v.slice(1) : v; };
+    const width = () => data.reduce((m, r) => Math.max(m, r.length), 0);
+    const pad = () => { const w = width(); data.forEach((r) => { while (r.length < w) r.push(''); }); };
+    return {
+      data,
+      rawWrites,
+      getName: () => name,
+      getLastRow: () => data.length,
+      getLastColumn: () => width(),
+      getDataRange: () => ({ getValues: () => { pad(); return data.map((r) => r.slice()); } }),
+      getRange: (row, col, nRows, nCols) => ({
+        getValues: () => {
+          const out = [];
+          for (let r = 0; r < (nRows || 1); r++) {
+            const line = [];
+            for (let c = 0; c < (nCols || 1); c++) line.push((data[row - 1 + r] || [])[col - 1 + c] ?? '');
+            out.push(line);
+          }
+          return out;
+        },
+        setValues: (values) => {
+          values.forEach((line, r) => {
+            while (data.length < row + r) data.push([]);
+            line.forEach((v, c) => { data[row - 1 + r][col - 1 + c] = store(v); });
+          });
+          pad();
+        },
+      }),
+      appendRow: (line) => { data.push(line.map(store)); pad(); },
+      deleteRow: (row) => { data.splice(row - 1, 1); },
+    };
+  };
+  for (const [name, grid] of Object.entries(tabs || {})) sheets[name] = makeSheet(name, grid);
+  return {
+    sheets,
+    getSheetByName: (name) => sheets[name] || null,
+    insertSheet: (name) => (sheets[name] = makeSheet(name, [])),
+  };
+}
+
+module.exports.makeFakeSpreadsheet = makeFakeSpreadsheet;
