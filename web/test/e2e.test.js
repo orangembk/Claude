@@ -772,7 +772,7 @@ test('새 취합 요청을 만들면 결과 화면으로 간다', async () => {
   await page.getByLabel('사람 더하기').selectOption('오세훈');
   await targetCount(page, 4).waitFor();
   await page.getByRole('button', { name: '오세훈 빼기' }).waitFor();
-  await page.getByLabel('확인할 연수').selectOption('아동학대');
+  await page.getByLabel('연수 이름').fill('아동학대');
   await page.getByRole('button', { name: '요청 만들기' }).click();
   await page.waitForURL(/#request\/[0-9a-f]{12}$/);
   await heading(page, '아동학대 예방교육 이수 확인').waitFor();
@@ -787,9 +787,13 @@ test('요청의 잘못된 값은 안내가 보인다', async () => {
   await alertText(page).filter({ hasText: '제목을 100자 안으로 적어 주세요.' }).waitFor();
   await page.getByLabel('제목').fill('연수 확인');
   await page.getByRole('button', { name: '요청 만들기' }).click();
-  await alertText(page).filter({ hasText: '확인할 연수를 고르거나 낱말을 적어 주세요.' }).waitFor();
-  await page.getByLabel('낱말로 찾기').check();
-  await page.getByLabel('찾을 낱말').fill('심폐소생술');
+  await alertText(page).filter({ hasText: '확인할 연수 이름을 적어 주세요.' }).waitFor();
+  await page.getByLabel('연수 이름').fill('심');
+  await page.getByRole('button', { name: '요청 만들기' }).click();
+  await alertText(page).filter({ hasText: '연수 이름은 2자 이상 30자 이하로 적어 주세요.' }).waitFor();
+  await page.getByLabel('연수 이름').fill('심폐소생술');
+  assert.strictEqual(await page.getByLabel('확인할 연수').count(), 0);
+  assert.strictEqual(await page.getByRole('combobox', { name: /연수/ }).count(), 0);
   await page.getByLabel('이수증 사본도 받기').check();
   await page.getByText('받을 때마다 기록이 남고, 이수증 주인이 그 기록을 봅니다.').waitFor();
   await page.getByRole('button', { name: '요청 만들기' }).click();
@@ -829,7 +833,7 @@ async function makeSurvey(page, opts) {
     await group(page, '직종').getByLabel(o.jobType).check();
     await targetCount(page, 4).waitFor();
   }
-  await page.getByLabel('확인할 연수').selectOption(o.course);
+  await page.getByLabel('연수 이름').fill(o.course);
   if (o.reason) {
     await page.getByLabel('이수증 사본도 받기').check();
     await page.getByLabel('사유').fill(o.reason);
@@ -1108,13 +1112,16 @@ test('이수증을 올려 확인하면 받은 요청이 이수 확인됨으로 �
   await inbox(page).getByText('이수 확인됨 (' + YEAR + '-05-10)').waitFor();
   await context.close();
 });
-test('일반직에게 온 교원 연수 조사는 해당 없음으로 보인다', async () => {
+test('이름을 적어 만든 조사는 직종과 상관없이 대상자 모두에게 묻는다', async () => {
   const { page, context } = await open();
   await enter(page, '박서연', '4821');
-  await makeSurvey(page, { jobType: '' });
+  await makeSurvey(page, { title: '심폐소생술 교육 이수 확인', course: '응급처치 및 심폐소생술', jobType: '' });
+  await page.getByText('연수 이수 조사 · 응급처치 및 심폐소생술').waitFor();
+  await summary(page, '이수 0명 / 대상 6명').waitFor();
   await logout(page);
   await enter(page, '오세훈', '3141');
-  await inbox(page).getByText('내 직종은 해당 없음').waitFor();
+  await inbox(page).getByRole('link', { name: '이수증 올리기' }).waitFor();
+  assert.strictEqual(await inbox(page).getByText('내 직종은 해당 없음').count(), 0);
   await context.close();
 });
 test('묶음을 받으면 주인의 첫 화면과 관리 화면에 기록이 보인다', async () => {

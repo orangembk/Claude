@@ -101,20 +101,9 @@ App.showRequestNew = function () {
     }
 
     // ── 확인할 연수 ──
-    var byCourse = radio('rq-mode', 'rq-mode-course', '필수연수에서 고르기', { checked: true });
-    var byWord = radio('rq-mode', 'rq-mode-word', '낱말로 찾기');
-    var course = App.el('select', { id: 'rq-course', class: 'input select' }, [App.el('option', { value: '', text: '고르기' })].concat(
-      options.courses.map(function (name) { return App.el('option', { value: name, text: name }); })));
-    var courseField = App.el('div', { class: 'field' }, [App.el('label', { for: 'rq-course', text: '확인할 연수' }), course]);
-    var word = App.field('rq-word', '찾을 낱말', { type: 'text', maxlength: 30, autocomplete: 'off' });
-    var wordHint = App.el('p', { class: 'hint', text: '이수증의 연수 이름에 이 낱말이 들어 있으면 이수로 봅니다.' });
-    var wordField = App.el('div', { class: 'stack-s', hidden: true }, [word.wrap, wordHint]);
-    function showMode() {
-      courseField.hidden = !byCourse.input.checked;
-      wordField.hidden = byCourse.input.checked;
-    }
-    byCourse.input.addEventListener('change', showMode);
-    byWord.input.addEventListener('change', showMode);
+    // 법정꾸러미에 든 연수는 '법정꾸러미 현황'에서 바로 보이므로, 여기서는 그 밖의 연수 이름을 직접 적는다.
+    var word = App.field('rq-word', '연수 이름', { type: 'text', maxlength: 30, autocomplete: 'off', placeholder: '예: 심폐소생술', 'aria-describedby': 'rq-word-hint' });
+    var wordHint = App.el('p', { id: 'rq-word-hint', class: 'hint', text: '이수증의 연수 이름에 이 글자가 들어 있으면 이수로 봅니다. 이름 전체보다 핵심 낱말만 적는 편이 잘 찾습니다. 띄어쓰기는 상관없습니다.' });
     var from = App.field('rq-from', '이수 기간 시작', { type: 'date', value: options.period.from });
     var to = App.field('rq-to', '이수 기간 끝', { type: 'date', value: options.period.to });
 
@@ -146,9 +135,8 @@ App.showRequestNew = function () {
         App.el('div', { class: 'field narrow-field' }, [App.el('label', { for: 'rq-add', text: '사람 더하기' }), adder]),
       ]),
       section('확인할 연수', [
-        App.el('fieldset', { class: 'group' }, [App.el('legend', { class: 'sr-only', text: '연수를 찾는 방법' }), byCourse.wrap, byWord.wrap]),
-        courseField,
-        wordField,
+        word.wrap,
+        wordHint,
         App.el('div', { class: 'form-grid' }, [from.wrap, to.wrap]),
         App.el('p', { class: 'hint', text: '이 기간 안에 이수한 것만 이수로 봅니다.' }),
       ]),
@@ -162,13 +150,19 @@ App.showRequestNew = function () {
     form.addEventListener('submit', function (event) {
       event.preventDefault();
       error.set('');
+      var name = word.input.value.trim();
+      var problem = title.input.value.trim() === '' ? '' // 제목은 서버가 알려 준다
+        : name === '' ? '확인할 연수 이름을 적어 주세요.'
+        : name.replace(/\s+/g, '').length < 2 || name.length > 30 ? '연수 이름은 2자 이상 30자 이하로 적어 주세요.' : '';
+      if (problem) {
+        error.set(problem);
+        if (error.scrollIntoView) error.scrollIntoView({ block: 'center' });
+        return;
+      }
       submit.disabled = true;
       App.api.call('request.create', {
         kind: '연수', title: title.input.value, notice: notice.value, due: due.input.value, cond: cond,
-        survey: {
-          course: byCourse.input.checked ? course.value : '', keyword: byCourse.input.checked ? '' : word.input.value,
-          from: from.input.value, to: to.input.value,
-        },
+        survey: { course: '', keyword: name, from: from.input.value, to: to.input.value },
         copies: copies.checked, reason: copies.checked ? reason.input.value : '',
       }).then(function (data) {
         location.hash = '#request/' + data.request.id;
