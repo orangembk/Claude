@@ -1,0 +1,55 @@
+// 화면 공통 도우미. 모든 화면은 App.el로만 요소를 만든다(사용자 값을 innerHTML에 넣지 않기 위해).
+var App = {
+  state: { user: null, settings: null, schoolName: '' },
+};
+
+// App.el('button', {class: 'btn', onclick: fn, type: 'button'}, ['글자', 다른요소])
+App.el = function (tag, attrs, children) {
+  var node = document.createElement(tag);
+  Object.keys(attrs || {}).forEach(function (key) {
+    var value = attrs[key];
+    if (value === null || value === undefined || value === false) return;
+    if (key.slice(0, 2) === 'on' && typeof value === 'function') node.addEventListener(key.slice(2), value);
+    else if (key === 'class') node.className = value;
+    else if (key === 'text') node.textContent = value;
+    else node.setAttribute(key, value === true ? '' : String(value));
+  });
+  [].concat(children === undefined || children === null ? [] : children).forEach(function (child) {
+    if (child === null || child === undefined || child === false) return;
+    node.appendChild(typeof child === 'object' ? child : document.createTextNode(String(child)));
+  });
+  return node;
+};
+
+App.render = function (node) {
+  var view = document.getElementById('view');
+  view.textContent = '';
+  view.appendChild(node);
+};
+
+// 라벨과 입력 한 묶음. 반환값의 input으로 값을 읽는다.
+App.field = function (id, label, attrs) {
+  var input = App.el('input', Object.assign({ id: id, class: 'input' }, attrs || {}));
+  var wrap = App.el('div', { class: 'field' }, [App.el('label', { for: id, text: label }), input]);
+  return { wrap: wrap, input: input };
+};
+
+// 오류·안내를 보여 주는 자리. set('문구')로 채우고 set('')으로 비운다.
+App.notice = function (kind) {
+  var node = App.el('div', { class: 'notice notice-' + (kind || 'error'), role: kind === 'ok' ? 'status' : 'alert', hidden: true });
+  node.set = function (message) {
+    node.textContent = message || '';
+    node.hidden = !message;
+  };
+  return node;
+};
+
+App.isDemoAllowed = function (hostname) {
+  return hostname === 'localhost' || hostname === '127.0.0.1';
+};
+
+App.message = function (title, body) {
+  App.render(App.el('main', { class: 'center' }, [
+    App.el('div', { class: 'card auth-card' }, [App.el('h1', { text: title }), App.el('p', { class: 'sub', text: body })]),
+  ]));
+};

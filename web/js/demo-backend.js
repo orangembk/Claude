@@ -1,0 +1,125 @@
+// 연습용 가짜 뒷단 (개발·시험 전용, localhost에서만 열린다).
+// 실제 뒷단과 같은 core 코드를 브라우저에서 돌리고, 자료는 이 탭의 sessionStorage에만 둔다.
+(function () {
+  var DATA_KEY = 'chwihap.demo';
+  var CORE = ['util.js', 'password.js', 'accounts.js', 'auth.js', 'settings.js', 'router.js'];
+
+  // 동기 SHA-256 (UTF-8 입력, hex 출력). Web Crypto는 비동기라 core가 쓸 수 없다.
+  var K = [];
+  (function () {
+    var n = 2, found = 0;
+    while (found < 64) {
+      var prime = true;
+      for (var d = 2; d * d <= n; d++) if (n % d === 0) { prime = false; break; }
+      if (prime) { K[found++] = (Math.pow(n, 1 / 3) % 1) * 4294967296 | 0; }
+      n++;
+    }
+  })();
+  function sha256Hex(text) {
+    var bytes = Array.from(new TextEncoder().encode(String(text)));
+    var bitLen = bytes.length * 8;
+    bytes.push(0x80);
+    while (bytes.length % 64 !== 56) bytes.push(0);
+    for (var s = 7; s >= 0; s--) bytes.push(s >= 4 ? (Math.floor(bitLen / 4294967296) >>> ((s - 4) * 8)) & 255 : (bitLen >>> (s * 8)) & 255);
+    var h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    var w = new Array(64);
+    var rotr = function (x, n) { return (x >>> n) | (x << (32 - n)); };
+    for (var off = 0; off < bytes.length; off += 64) {
+      for (var i = 0; i < 16; i++) w[i] = (bytes[off + i * 4] << 24) | (bytes[off + i * 4 + 1] << 16) | (bytes[off + i * 4 + 2] << 8) | bytes[off + i * 4 + 3];
+      for (i = 16; i < 64; i++) {
+        var s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+        var s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+      }
+      var a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
+      for (i = 0; i < 64; i++) {
+        var t1 = (hh + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+        var t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        hh = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      h[0] = (h[0] + a) | 0; h[1] = (h[1] + b) | 0; h[2] = (h[2] + c) | 0; h[3] = (h[3] + d) | 0;
+      h[4] = (h[4] + e) | 0; h[5] = (h[5] + f) | 0; h[6] = (h[6] + g) | 0; h[7] = (h[7] + hh) | 0;
+    }
+    return h.map(function (x) { return ('00000000' + (x >>> 0).toString(16)).slice(-8); }).join('');
+  }
+
+  var platform = {
+    sha256Hex: sha256Hex,
+    randomHex: function (n) {
+      var buf = new Uint8Array(n);
+      crypto.getRandomValues(buf);
+      return Array.from(buf).map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+    },
+    now: function () { return new Date(); },
+  };
+
+  var tabs = null;
+  function text(v) { return v === true ? 'TRUE' : v === false ? 'FALSE' : v === null || v === undefined ? '' : String(v); }
+  function textRow(obj) { var o = {}; Object.keys(obj).forEach(function (k) { o[k] = text(obj[k]); }); return o; }
+  function tab(name) { return (tabs[name] = tabs[name] || []); }
+  var store = {
+    readAll: function (name) { return tab(name).map(function (r) { return Object.assign({}, r); }); },
+    append: function (name, obj) { tab(name).push(textRow(obj)); },
+    update: function (name, field, value, patch) {
+      var row = tab(name).filter(function (r) { return r[field] === String(value); })[0];
+      if (!row) return false;
+      Object.assign(row, textRow(patch));
+      return true;
+    },
+    remove: function (name, field, value) {
+      var before = tab(name).length;
+      tabs[name] = tab(name).filter(function (r) { return r[field] !== String(value); });
+      return before - tabs[name].length;
+    },
+  };
+
+  function person(id, job, dept, grade, role, last4, admin) {
+    return { 아이디: id, 직종: job, 부서: dept, 학년: grade, 반: '', 교원구분: role, 관리자: admin ? 'TRUE' : '', 전화뒷자리: last4, 비밀번호: '', 상태: '', 첫로그인: '', 실패횟수: '' };
+  }
+  function seed() {
+    tabs = {
+      교직원: [
+        person('김하늘', '교원', '교무부', '3', '담임', '0123', true),
+        person('박서연', '교원', '교무부', '', '비교과', '4821'),
+        person('이준호', '교원', '교무부', '', '비교과', '5550'),
+        person('정다은', '교원', '교무부', '1', '담임', '0007'),
+        person('오세훈', '일반직', '행정실', '', '', '3141'),
+        person('한지우', '공무직', '행정실', '', '', '2718'),
+      ],
+      세션: [],
+      설정: [{ 항목: '학교이름', 값: '마천초등학교' }],
+      직종: [{ 이름: '교원' }, { 이름: '일반직' }, { 이름: '공무직' }],
+    };
+    issueAccounts(store, platform);
+  }
+  function save() {
+    try { sessionStorage.setItem(DATA_KEY, JSON.stringify(tabs)); } catch (e) { /* 저장 못 해도 이 화면에서는 계속 쓸 수 있다 */ }
+  }
+
+  function loadCore(i) {
+    if (i >= CORE.length) return Promise.resolve();
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = '../backend/src/core/' + CORE[i];
+      s.onload = resolve;
+      s.onerror = function () { reject(new Error(CORE[i])); };
+      document.head.appendChild(s);
+    }).then(function () { return loadCore(i + 1); });
+  }
+
+  App.demo = {
+    sha256Hex: sha256Hex,
+    handle: function (request) {
+      // 실제 뒷단처럼 JSON으로 한 번 오갔다 온 값을 돌려준다.
+      var response = JSON.parse(JSON.stringify(handle(JSON.parse(JSON.stringify(request)), store, platform)));
+      save();
+      return response;
+    },
+    ready: loadCore(0).then(function () {
+      var saved = null;
+      try { saved = JSON.parse(sessionStorage.getItem(DATA_KEY)); } catch (e) { saved = null; }
+      if (saved && saved['교직원']) tabs = saved;
+      else { seed(); save(); }
+    }),
+  };
+})();
