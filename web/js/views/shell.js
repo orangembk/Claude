@@ -6,13 +6,6 @@ App.shell = function (activeKey, content) {
     var active = key === activeKey;
     return App.el('a', { class: 'side-link' + (active ? ' active' : ''), href: href, 'aria-current': active ? 'page' : null, text: label });
   }
-  // 아직 열리지 않은 메뉴. 눌러도 이동하지 않는다.
-  function soon(label, extraClass) {
-    return App.el('a', {
-      class: (extraClass || 'side-link') + ' soon', href: '#', 'aria-disabled': 'true',
-      onclick: function (event) { event.preventDefault(); },
-    }, [label, App.el('span', { class: 'soon-tag', text: '준비 중' })]);
-  }
 
   var place = user.grade ? user.grade + '학년' + (user.klass ? ' ' + user.klass + '반' : '') : user.dept;
   var who = [user.jobType, place, user.role, user.isAdmin ? '관리자' : ''].filter(Boolean).join(' · ');
@@ -26,10 +19,10 @@ App.shell = function (activeKey, content) {
       link('home', '내 할 일', '#home'),
       link('certs', '내 이수증', '#certs'),
       link('package', '법정꾸러미 현황', '#package'),
-      soon('내가 만든 요청'),
+      link('requests', '내가 만든 요청', '#requests'),
       user.isAdmin ? link('admin', '관리 · 명단과 설정', '#admin') : null,
     ]),
-    soon('새 취합 요청', 'side-call'),
+    App.el('a', { class: 'side-call', href: '#new', 'aria-current': activeKey === 'new' ? 'page' : null, text: '새 취합 요청' }),
     App.el('div', { class: 'side-user' }, [
       App.el('div', { class: 'side-name', text: user.id }),
       App.el('div', { class: 'side-who', text: who }),

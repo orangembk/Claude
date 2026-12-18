@@ -157,10 +157,8 @@ test('홈에는 빈 상태 안내가 보인다', async () => {
   const { page, context } = await open();
   await enter(page, '박서연', '4821');
   await page.getByText('아직 받은 요청이 없습니다.').waitFor();
-  const soon = page.getByRole('link', { name: /내가 만든 요청/ });
-  assert.strictEqual(await soon.getAttribute('aria-disabled'), 'true');
-  await soon.click({ force: true }); // aria-disabled라 그냥은 누를 수 없다. 눌러도 이동하지 않는지 본다
-  await heading(page, '내 할 일').waitFor();
+  assert.strictEqual(await page.getByRole('link', { name: '내가 만든 요청' }).getAttribute('href'), '#requests');
+  assert.strictEqual(await page.getByText('준비 중').count(), 0);
   await context.close();
 });
 test('잠긴 계정을 푼다', async () => {
@@ -749,5 +747,73 @@ test('올리기 칸에 사진은 직접 적을 수 있다는 안내가 있다', 
   await enter(page, '김하늘', '0123');
   await openCerts(page);
   await page.getByText('사진이나 스캔한 파일은 글자를 읽지 못할 수 있습니다. 그럴 때는 내용을 직접 적으면 됩니다.').waitFor();
+  await context.close();
+});
+
+// ── 2단계-나: 취합 요청 ──
+const targetCount = (page, n) => page.getByRole('status').filter({ hasText: '대상 ' + n + '명' });
+const group = (page, name) => page.getByRole('group', { name, exact: true });
+const daysLater = (n) => new Date(Date.now() + 9 * 3600 * 1000 + n * 86400000).toISOString().slice(0, 10);
+async function openNew(page) {
+  await page.getByRole('link', { name: '새 취합 요청' }).click();
+  await heading(page, '새 취합 요청').waitFor();
+  await targetCount(page, 6).waitFor();
+}
+test('새 취합 요청을 만들면 결과 화면으로 간다', async () => {
+  const { page, context, errors } = await open();
+  await enter(page, '박서연', '4821');
+  await openNew(page);
+  await page.getByLabel('제목').fill('아동학대 예방교육 이수 확인');
+  await page.getByLabel('기한').fill(daysLater(3));
+  await group(page, '직종').getByLabel('교원').check();
+  await targetCount(page, 4).waitFor();
+  await page.getByRole('button', { name: '정다은 빼기' }).click();
+  await targetCount(page, 3).waitFor();
+  await page.getByLabel('사람 더하기').selectOption('오세훈');
+  await targetCount(page, 4).waitFor();
+  await page.getByRole('button', { name: '오세훈 빼기' }).waitFor();
+  await page.getByLabel('확인할 연수').selectOption('아동학대');
+  await page.getByRole('button', { name: '요청 만들기' }).click();
+  await page.waitForURL(/#request\/[0-9a-f]{12}$/);
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('요청의 잘못된 값은 안내가 보인다', async () => {
+  const { page, context } = await open();
+  await enter(page, '박서연', '4821');
+  await openNew(page);
+  await page.getByRole('button', { name: '요청 만들기' }).click();
+  await alertText(page).filter({ hasText: '제목을 100자 안으로 적어 주세요.' }).waitFor();
+  await page.getByLabel('제목').fill('연수 확인');
+  await page.getByRole('button', { name: '요청 만들기' }).click();
+  await alertText(page).filter({ hasText: '확인할 연수를 고르거나 낱말을 적어 주세요.' }).waitFor();
+  await page.getByLabel('낱말로 찾기').check();
+  await page.getByLabel('찾을 낱말').fill('심폐소생술');
+  await page.getByLabel('이수증 사본도 받기').check();
+  await page.getByText('받을 때마다 기록이 남고, 이수증 주인이 그 기록을 봅니다.').waitFor();
+  await page.getByRole('button', { name: '요청 만들기' }).click();
+  await alertText(page).filter({ hasText: '이수증 사본을 받으려면 사유를 5자 이상 200자 이하로 적어 주세요.' }).waitFor();
+  await page.getByLabel('사유').fill('교육청 제출 공문 첨부');
+  await page.getByRole('button', { name: '요청 만들기' }).click();
+  await page.waitForURL(/#request\/[0-9a-f]{12}$/);
+  await context.close();
+});
+test('준비 중인 종류는 고를 수 없다', async () => {
+  const { page, context } = await open();
+  await enter(page, '박서연', '4821');
+  await openNew(page);
+  assert.strictEqual(await page.getByLabel(/파일 취합/).isDisabled(), true);
+  assert.strictEqual(await page.getByLabel(/표 입력 취합/).isDisabled(), true);
+  assert.strictEqual(await page.getByLabel('연수 이수 조사').isChecked(), true);
+  await context.close();
+});
+test('좁은 화면(390px)에서 새 요청이 가로로 넘치지 않는다', async () => {
+  const { page, context } = await open(undefined, { width: 390, height: 844 });
+  await enter(page, '박서연', '4821');
+  await page.goto(page.url().split('#')[0] + '#new');
+  await heading(page, '새 취합 요청').waitFor();
+  await targetCount(page, 6).waitFor();
+  await page.getByLabel('이수증 사본도 받기').check();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
   await context.close();
 });

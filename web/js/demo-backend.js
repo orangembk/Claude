@@ -97,7 +97,39 @@
       return item ? { fileName: item.fileName, mimeType: item.mimeType, base64: item.base64 } : null;
     },
     remove: function (fileId) { delete fileItems[fileId]; },
+    // 아래 넷은 실제로는 구글이 하는 일이다. 연습용 엑셀은 탭과 줄바꿈으로 나눈 글자로 친다.
+    size: function (fileId) { return fileItems[fileId] ? atob(fileItems[fileId].base64).length : -1; },
+    zip: function (entries) {
+      var missing = [];
+      var inside = [];
+      entries.forEach(function (entry) {
+        var item = fileItems[entry.fileId];
+        if (!item) { missing.push(entry.name); return; }
+        inside.push({ name: entry.name, bytes: bytesOf(item.base64) });
+      });
+      return { base64: bytesToBase64_(zipStore_(inside)), missing: missing };
+    },
+    sheetRows: function (fileName, base64) {
+      var decoded = textOf(base64);
+      return decoded === '읽기실패' ? null : decoded.split('\n').map(function (line) { return line.split('\t'); });
+    },
+    sheetFill: function (fileName, base64, cells) {
+      var rows = textOf(base64).split('\n').map(function (line) { return line.split('\t'); });
+      cells.forEach(function (c) {
+        while (rows.length <= c.row) rows.push([]);
+        while (rows[c.row].length <= c.col) rows[c.row].push('');
+        rows[c.row][c.col] = c.value;
+      });
+      return bytesToBase64_(utf8Bytes_(rows.map(function (r) { return r.join('\t'); }).join('\n')));
+    },
   };
+  function bytesOf(base64) {
+    var binary = atob(base64);
+    var bytes = [];
+    for (var i = 0; i < binary.length; i++) bytes.push(binary.charCodeAt(i));
+    return bytes;
+  }
+  function textOf(base64) { return new TextDecoder('utf-8').decode(new Uint8Array(bytesOf(base64))); }
 
   function person(id, job, dept, grade, role, last4, admin) {
     return { 아이디: id, 직종: job, 부서: dept, 학년: grade, 반: '', 교원구분: role, 관리자: admin ? 'TRUE' : '', 전화뒷자리: last4, 비밀번호: '', 상태: '', 첫로그인: '', 실패횟수: '' };

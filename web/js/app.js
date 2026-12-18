@@ -54,6 +54,7 @@
     if (page === 'admin') return App.showAdmin();
     if (page === 'certs') return App.showCerts();
     if (page === 'package') return App.showPackage();
+    if (page === 'new') return App.showRequestNew();
     if (page === 'password') return App.showChangePassword(false);
     return App.showHome();
   }

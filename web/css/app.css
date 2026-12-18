@@ -73,10 +73,7 @@ button, input, select { font-family: inherit; font-size: inherit; }
 .side-link { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 8px; text-decoration: none; color: var(--side-text); }
 .side-link:hover { color: #FFFFFF; background: #1E3D35; }
 .side-link.active { background: var(--side-active); color: #FFFFFF; font-weight: 600; }
-.side-link.soon, .side-link.soon:hover { color: var(--side-sub); background: none; cursor: default; }
-.soon-tag { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--side-line); color: var(--side-sub); white-space: nowrap; }
 .side-call { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 8px; background: var(--call); color: var(--side); font-weight: 700; text-decoration: none; }
-.side-call.soon { background: none; border: 1px dashed var(--side-line); color: var(--side-sub); cursor: default; }
 .side-user { margin-top: auto; padding: 12px 14px 0; border-top: 1px solid var(--side-line); display: flex; flex-direction: column; gap: 2px; }
 .side-name { color: #FFFFFF; font-weight: 600; }
 .side-who { font-size: 13px; color: var(--side-sub); }
@@ -160,3 +157,9 @@ button, input, select { font-family: inherit; font-size: inherit; }
 .h2-note { margin-left: 8px; font-size: 14px; font-weight: 500; color: var(--sub); }
 .notice.row { display: flex; }
 .summary { font-weight: 600; }
+.textarea { padding: 10px 12px; min-height: 96px; resize: vertical; line-height: 1.5; }
+.chip-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding-left: 14px; border: 1px solid var(--line-strong); border-radius: 999px; background: #FFFFFF; font-weight: 600; }
+.chip-x { min-height: 44px; padding: 0 14px 0 8px; border: 0; background: none; color: var(--warn); font-size: 14px; font-weight: 600; cursor: pointer; border-radius: 0 999px 999px 0; }
+.chip-x:hover { background: #F7EFEA; }
+.narrow-field { max-width: 320px; }
