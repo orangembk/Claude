@@ -142,6 +142,28 @@ function makeMemFiles(textById) {
       return it ? { fileName: it.fileName, mimeType: it.mimeType, base64: it.base64 } : null;
     },
     remove: (fileId) => { delete items[fileId]; },
+    // 아래 넷은 실제로는 구글이 하는 일. 가짜 엑셀은 탭과 줄바꿈으로 나눈 글자다.
+    size: (fileId) => (items[fileId] ? Buffer.from(items[fileId].base64, 'base64').length : -1),
+    zip: (entries) => {
+      const missing = entries.filter((e) => !items[e.fileId]).map((e) => e.name);
+      const names = entries.filter((e) => items[e.fileId]).map((e) => e.name);
+      return { base64: Buffer.from(JSON.stringify(names), 'utf8').toString('base64'), missing };
+    },
+    sheetRows: (fileName, base64) => {
+      const text = Buffer.from(base64, 'base64').toString('utf8');
+      return text === '읽기실패' ? null : text.split('\n').map((line) => line.split('\t'));
+    },
+    failFill: false,
+    sheetFill(fileName, base64, cells) {
+      if (this.failFill) return null;
+      const rows = Buffer.from(base64, 'base64').toString('utf8').split('\n').map((line) => line.split('\t'));
+      cells.forEach((c) => {
+        while (rows.length <= c.row) rows.push([]);
+        while (rows[c.row].length <= c.col) rows[c.row].push('');
+        rows[c.row][c.col] = c.value;
+      });
+      return Buffer.from(rows.map((r) => r.join('\t')).join('\n'), 'utf8').toString('base64');
+    },
   };
 }
 

@@ -172,6 +172,14 @@ var ACTIONS = {
     auth: true,
     run: function (c) { return requestExcel(c.store, c.platform, c.user, c.payload.id); },
   },
+  'request.template.read': {
+    auth: true,
+    run: function (c) { return readTemplate(c.store, c.platform, c.files, c.user, c.payload); },
+  },
+  'request.template.fill': {
+    auth: true,
+    run: function (c) { return fillTemplate(c.store, c.platform, c.files, c.user, c.payload); },
+  },
 };
 
 // 화면이 꾸러미 주제를 연수 체크 목록으로 보여 줄 수 있게, 주제마다 이어지는 연수 이름(없으면 '')을 붙인다.
