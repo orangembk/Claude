@@ -1,6 +1,7 @@
 // 내 할 일. 받은 요청 목록은 다음 단계에서 채운다.
 App.statePill = function (state) {
-  var kind = state === '이수' ? 'pill-ok' : state === '해당 없음' ? 'pill-none' : 'pill-warn';
+  var quiet = state === '해당 없음' || state === '사용 중지' || state === '명단에 없음';
+  var kind = state === '이수' ? 'pill-ok' : quiet ? 'pill-none' : 'pill-warn';
   return App.el('span', { class: 'pill ' + kind, text: state });
 };
 

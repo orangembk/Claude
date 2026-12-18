@@ -775,6 +775,7 @@ test('새 취합 요청을 만들면 결과 화면으로 간다', async () => {
   await page.getByLabel('확인할 연수').selectOption('아동학대');
   await page.getByRole('button', { name: '요청 만들기' }).click();
   await page.waitForURL(/#request\/[0-9a-f]{12}$/);
+  await heading(page, '아동학대 예방교육 이수 확인').waitFor();
   assert.deepStrictEqual(errors, []);
   await context.close();
 });
@@ -814,6 +815,156 @@ test('좁은 화면(390px)에서 새 요청이 가로로 넘치지 않는다', a
   await heading(page, '새 취합 요청').waitFor();
   await targetCount(page, 6).waitFor();
   await page.getByLabel('이수증 사본도 받기').check();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  await context.close();
+});
+
+// 박서연 등으로 들어가 있는 화면에서 교원 대상 연수 조사 하나를 만들고 결과 화면까지 간다.
+async function makeSurvey(page, opts) {
+  const o = Object.assign({ title: '아동학대 예방교육 이수 확인', course: '아동학대', jobType: '교원' }, opts || {});
+  await openNew(page);
+  await page.getByLabel('제목').fill(o.title);
+  if (o.notice) await page.getByLabel('안내문').fill(o.notice);
+  if (o.jobType) {
+    await group(page, '직종').getByLabel(o.jobType).check();
+    await targetCount(page, 4).waitFor();
+  }
+  await page.getByLabel('확인할 연수').selectOption(o.course);
+  if (o.reason) {
+    await page.getByLabel('이수증 사본도 받기').check();
+    await page.getByLabel('사유').fill(o.reason);
+  }
+  await page.getByRole('button', { name: '요청 만들기' }).click();
+  await heading(page, o.title).waitFor();
+  await page.locator('tr[data-id]').first().waitFor();
+}
+const resultRow = (page, name) => page.locator('tr[data-id="' + name + '"]');
+const summary = (page, text) => page.getByRole('status').filter({ hasText: text });
+async function openRequests(page) {
+  await page.getByRole('link', { name: '내가 만든 요청' }).click();
+  await heading(page, '내가 만든 요청').waitFor();
+}
+test('조사 결과에 이수 여부가 보인다', async () => {
+  const { page, context, errors } = await open();
+  await enter(page, '김하늘', '0123');
+  await uploadAndSave(page, thisYear(CERT.SCRAMBLED_2025, 2025));
+  await logout(page);
+  await enter(page, '박서연', '4821');
+  await makeSurvey(page, { notice: '12월 안에 이수해 주세요.' });
+  assert.strictEqual((await resultRow(page, '김하늘').locator('.pill').textContent()).trim(), '이수');
+  await resultRow(page, '김하늘').getByText('꾸러미').waitFor();
+  assert.strictEqual((await resultRow(page, '이준호').locator('.pill').textContent()).trim(), '미이수');
+  await summary(page, '이수 1명 / 대상 4명').waitFor();
+  await page.getByText('12월 안에 이수해 주세요.').waitFor();
+  await page.getByText('연수 이수 조사 · 아동학대').waitFor();
+  assert.strictEqual(await page.locator('tr[data-id]').count(), 4);
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('현황 엑셀을 받는다', async () => {
+  const { page, context } = await open();
+  await enter(page, '박서연', '4821');
+  await makeSurvey(page);
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: '현황 엑셀 받기' }).click(),
+  ]);
+  assert.strictEqual(download.suggestedFilename(), '아동학대 예방교육 이수 확인_현황.xlsx');
+  assert.strictEqual(fs.readFileSync(await download.path()).subarray(0, 2).toString(), 'PK');
+  await context.close();
+});
+test('대상을 고치면 표가 바뀐다', async () => {
+  const { page, context } = await open();
+  await enter(page, '박서연', '4821');
+  await makeSurvey(page);
+  await page.getByRole('button', { name: '대상 고치기' }).click();
+  const editor = page.getByRole('group', { name: '대상자 고르기' });
+  assert.strictEqual(await editor.getByLabel('이준호').isChecked(), true);
+  await editor.getByLabel('이준호').uncheck();
+  await editor.getByLabel('오세훈').check();
+  await page.getByRole('button', { name: '대상 저장' }).click();
+  await resultRow(page, '오세훈').waitFor();
+  assert.strictEqual(await resultRow(page, '이준호').count(), 0);
+  assert.strictEqual(await page.locator('tr[data-id]').count(), 4);
+  await page.reload();
+  await resultRow(page, '오세훈').waitFor();
+  await context.close();
+});
+test('마감하면 대상을 고칠 수 없다', async () => {
+  const { page, context } = await open();
+  await enter(page, '박서연', '4821');
+  await makeSurvey(page);
+  await page.getByRole('button', { name: '마감하기' }).click();
+  await page.getByText('정말 마감할까요? 마감하면 대상을 고칠 수 없습니다.').waitFor();
+  await page.getByRole('button', { name: '아니요' }).click();
+  assert.strictEqual(await page.getByText('정말 마감할까요?').count(), 0);
+  await page.getByRole('button', { name: '마감하기' }).click();
+  await page.getByRole('button', { name: '예' }).click();
+  await page.locator('.page-header .pill').filter({ hasText: '마감' }).waitFor();
+  assert.strictEqual(await page.getByRole('button', { name: '대상 고치기' }).count(), 0);
+  assert.strictEqual(await page.getByRole('button', { name: '마감하기' }).count(), 0);
+  await resultRow(page, '김하늘').waitFor();
+  await context.close();
+});
+test('삭제하면 목록에서 사라진다', async () => {
+  const { page, context } = await open();
+  await enter(page, '박서연', '4821');
+  await makeSurvey(page);
+  await openRequests(page);
+  await page.getByRole('link', { name: '아동학대 예방교육 이수 확인' }).click();
+  await resultRow(page, '김하늘').waitFor();
+  await page.getByRole('button', { name: '삭제' }).click();
+  await page.getByText('정말 삭제할까요? 되돌릴 수 없습니다.').waitFor();
+  await page.getByRole('button', { name: '예' }).click();
+  await heading(page, '내가 만든 요청').waitFor();
+  await page.getByText('아직 만든 요청이 없습니다.').waitFor();
+  await page.reload();
+  await page.getByText('아직 만든 요청이 없습니다.').waitFor();
+  await context.close();
+});
+test('남이 만든 요청 주소로 가면 찾을 수 없다고 나온다', async () => {
+  const { page, context } = await open();
+  await enter(page, '박서연', '4821');
+  await makeSurvey(page);
+  const hash = new URL(page.url()).hash;
+  await logout(page);
+  await enter(page, '이준호', '5550');
+  await page.goto(page.url().split('#')[0] + hash);
+  await alertText(page).filter({ hasText: '요청을 찾을 수 없습니다.' }).waitFor();
+  assert.strictEqual(await page.locator('tr[data-id]').count(), 0);
+  await page.getByRole('link', { name: '내가 만든 요청으로' }).click();
+  await heading(page, '내가 만든 요청').waitFor();
+  await context.close();
+});
+test('관리자는 전체 요청을 본다', async () => {
+  const { page, context } = await open();
+  await enter(page, '박서연', '4821');
+  await makeSurvey(page);
+  await openRequests(page);
+  const item = page.locator('.request-item');
+  await item.getByText('연수 이수 조사 · 아동학대').waitFor();
+  await item.getByText('대상 4명').waitFor();
+  await item.getByText('진행 중').waitFor();
+  assert.strictEqual(await page.getByLabel('전체 요청 보기').count(), 0);
+  await logout(page);
+  await enter(page, '김하늘', '0123');
+  await openRequests(page);
+  await page.getByText('아직 만든 요청이 없습니다.').waitFor();
+  await page.getByLabel('전체 요청 보기').check();
+  await item.getByText('박서연').waitFor();
+  await item.getByRole('link', { name: '아동학대 예방교육 이수 확인' }).click();
+  await resultRow(page, '김하늘').waitFor();
+  await context.close();
+});
+test('좁은 화면(390px)에서 요청 결과가 가로로 넘치지 않는다', async () => {
+  const { page, context } = await open(undefined, { width: 390, height: 844 });
+  await enter(page, '박서연', '4821');
+  await makeSurvey(page);
+  await page.getByRole('button', { name: '대상 고치기' }).click();
+  await page.getByRole('group', { name: '대상자 고르기' }).waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  await openRequests(page);
+  await page.locator('.request-item').waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
   await context.close();
 });

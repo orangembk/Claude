@@ -233,15 +233,7 @@ App.showCerts = function () {
     listError.set('');
     button.disabled = true;
     App.api.call('cert.file', { id: cert.id }).then(function (file) {
-      var binary = atob(file.base64);
-      var bytes = new Uint8Array(binary.length);
-      for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      var url = URL.createObjectURL(new Blob([bytes], { type: file.mimeType }));
-      var link = App.el('a', { href: url, download: file.fileName });
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      App.download(file.fileName, file.base64, file.mimeType);
     }).catch(function (err) {
       if (err.code !== 'AUTH') listError.set(err.message);
     }).then(function () { button.disabled = false; });

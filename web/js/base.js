@@ -58,3 +58,16 @@ App.message = function (title, body) {
 App.isCurrentPage = function (key) {
   return (location.hash.replace('#', '') || 'home') === key;
 };
+
+// 서버가 글자(base64)로 보낸 파일을 내려받게 한다.
+App.download = function (fileName, base64, mimeType) {
+  var binary = atob(base64);
+  var bytes = new Uint8Array(binary.length);
+  for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  var url = URL.createObjectURL(new Blob([bytes], { type: mimeType || 'application/octet-stream' }));
+  var link = App.el('a', { href: url, download: fileName });
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+};
