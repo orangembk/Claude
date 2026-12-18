@@ -834,6 +834,7 @@ async function makeSurvey(page, opts) {
     await targetCount(page, 4).waitFor();
   }
   await page.getByLabel('연수 이름').fill(o.course);
+  if (o.hours !== undefined) await page.getByLabel('필요 시간').fill(String(o.hours));
   if (o.reason) {
     await page.getByLabel('이수증 사본도 받기').check();
     await page.getByLabel('사유').fill(o.reason);
@@ -1235,5 +1236,35 @@ test('좁은 화면(390px)에서 연수 목록이 가로로 넘치지 않는다'
   await courseAdminRow(page, '긴급복지').getByRole('button', { name: '고치기' }).click();
   await page.getByRole('heading', { name: '연수 고치기' }).waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  await context.close();
+});
+
+// ── 필요 시간이 있는 조사 ──
+const SAFETY_CERT = thisYear(CERT.PLAIN_COURSE, 2026).replace('학교폭력 예방 및 대처 역량 강화', '학교안전교육 직무연수').replace('15시간', '10시간');
+test('필요 시간을 적은 조사는 이수증 시간을 더해서 모자라면 시간 부족으로 보인다', async () => {
+  const { page, context, errors } = await open();
+  await enter(page, '김하늘', '0123');
+  await uploadAndSave(page, SAFETY_CERT);
+  await makeSurvey(page, { title: '학교안전교육 15시간 확인', course: '학교안전', hours: 15 });
+  await page.locator('.facts').getByText('15시간', { exact: true }).waitFor();
+  const cells = (await resultRow(page, '김하늘').locator('td').allTextContents()).map((t) => t.trim());
+  assert.deepStrictEqual(cells.slice(2, 5), ['시간 부족', YEAR + '-05-10', '10/15시간']);
+  await summary(page, '이수 0명 / 대상 4명').waitFor();
+  await goHome(page);
+  const item = inbox(page).locator('.inbox-item', { hasText: '학교안전교육 15시간 확인' });
+  await item.getByText('지금까지 10시간 / 필요 15시간').waitFor();
+  await item.getByRole('link', { name: '이수증 올리기' }).waitFor();
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('필요 시간에 잘못된 값을 적으면 안내가 보인다', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  await openNew(page);
+  await page.getByLabel('제목').fill('학교안전교육 확인');
+  await page.getByLabel('연수 이름').fill('학교안전');
+  await page.getByLabel('필요 시간').fill('-3');
+  await page.getByRole('button', { name: '요청 만들기' }).click();
+  await alertText(page).filter({ hasText: '필요 시간은 비워 두거나 0보다 큰 숫자로 적어 주세요.' }).waitFor();
   await context.close();
 });

@@ -25,7 +25,7 @@ test('request.create: 대상을 확정해 적는다', () => {
   assert.strictEqual(q.kind, '연수');
   assert.strictEqual(q.maker, '박서연');
   assert.strictEqual(q.due, '2026-12-24');
-  assert.deepStrictEqual(q.survey, { course: '아동학대', keyword: '', from: '2026-01-01', to: '2026-12-31', label: '아동학대' });
+  assert.deepStrictEqual(q.survey, { course: '아동학대', keyword: '', from: '2026-01-01', to: '2026-12-31', label: '아동학대', minutes: null });
   assert.strictEqual(q.copies, false);
   assert.strictEqual(q.createdAt, '2026-12-18T03:00:00.000Z');
   assert.deepStrictEqual(store.tabs['요청대상'].map((x) => x['아이디']), ['김하늘', '박서연', '이준호', '정다은']);

@@ -23,7 +23,9 @@ function surveyOf_(row) {
   var s = parseJson_(row['설정']);
   var course = text_(s.course, 100);
   var keyword = text_(s.keyword, 30);
-  return { course: course, keyword: keyword, from: text_(s.from, 10), to: text_(s.to, 10), label: course || keyword };
+  var minutes = parseInt(s.minutes, 10);
+  // minutes: 낱말 조사의 필요 시간(분). 없으면 null.
+  return { course: course, keyword: keyword, from: text_(s.from, 10), to: text_(s.to, 10), label: course || keyword, minutes: course === '' && minutes > 0 ? minutes : null };
 }
 
 function toRequest(row, targetCount) {
@@ -95,7 +97,14 @@ function cleanSurvey_(store, raw) {
   if (!isRealDate_(from) || !isRealDate_(to) || from > to) {
     return { error: '이수 기간을 2026-01-01처럼 적고, 시작이 끝보다 뒤가 되지 않게 해 주세요.' };
   }
-  return { value: { course: course, keyword: keyword, from: from, to: to } };
+  var value = { course: course, keyword: keyword, from: from, to: to };
+  var hoursText = text_(s.hours, 20);
+  if (keyword !== '' && hoursText !== '') {
+    var hours = Number(hoursText);
+    if (!(hours > 0 && hours <= 1000)) return { error: '필요 시간은 비워 두거나 0보다 큰 숫자로 적어 주세요.' };
+    value.minutes = Math.round(hours * 60);
+  }
+  return { value: value };
 }
 
 function createRequest(store, platform, user, payload) {

@@ -73,6 +73,7 @@ App.showHome = function () {
         App.el('p', { class: 'hint', text: item.maker + ' · 기한 ' + dueText(item.due) }),
         App.el('p', { class: 'sub', text: '연수 이수 조사 · ' + item.label }),
         item.notice ? App.el('p', { class: 'notice-text', text: item.notice }) : null,
+        item.state === '시간 부족' && item.need ? App.el('p', { class: 'sub', text: '지금까지 ' + App.hoursText(item.total) + '시간 / 필요 ' + App.hoursText(item.need) + '시간' }) : null,
         action,
       ]);
     })));

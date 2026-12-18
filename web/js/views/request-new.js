@@ -104,6 +104,8 @@ App.showRequestNew = function () {
     // 법정꾸러미에 든 연수는 '법정꾸러미 현황'에서 바로 보이므로, 여기서는 그 밖의 연수 이름을 직접 적는다.
     var word = App.field('rq-word', '연수 이름', { type: 'text', maxlength: 30, autocomplete: 'off', placeholder: '예: 심폐소생술', 'aria-describedby': 'rq-word-hint' });
     var wordHint = App.el('p', { id: 'rq-word-hint', class: 'hint', text: '이수증의 연수 이름에 이 글자가 들어 있으면 이수로 봅니다. 이름 전체보다 핵심 낱말만 적는 편이 잘 찾습니다. 띄어쓰기는 상관없습니다.' });
+    var need = App.field('rq-need', '필요 시간', { type: 'number', min: 0, step: 'any', inputmode: 'decimal', placeholder: '예: 15', 'aria-describedby': 'rq-need-hint' });
+    need.wrap.appendChild(App.el('p', { id: 'rq-need-hint', class: 'hint', text: '채워야 하는 시간이 있을 때만 적습니다. 적으면 이수 기간 안에 받은 이수증의 시간을 더해서, 모자라면 시간 부족으로 봅니다.' }));
     var from = App.field('rq-from', '이수 기간 시작', { type: 'date', value: options.period.from });
     var to = App.field('rq-to', '이수 기간 끝', { type: 'date', value: options.period.to });
 
@@ -138,7 +140,8 @@ App.showRequestNew = function () {
         word.wrap,
         wordHint,
         App.el('div', { class: 'form-grid' }, [from.wrap, to.wrap]),
-        App.el('p', { class: 'hint', text: '이 기간 안에 이수한 것만 이수로 봅니다.' }),
+        App.el('p', { class: 'hint', text: '이 기간 안에 이수한 것만 이수로 봅니다. 여러 해에 걸쳐 시간을 채우는 연수는 기간을 그만큼 넓혀 주세요.' }),
+        App.el('div', { class: 'narrow-field' }, [need.wrap]),
       ]),
       section('이수증 사본', [
         App.el('label', { class: 'check-row', for: 'rq-copies' }, [copies, App.el('span', { text: '이수증 사본도 받기' })]),
@@ -162,7 +165,7 @@ App.showRequestNew = function () {
       submit.disabled = true;
       App.api.call('request.create', {
         kind: '연수', title: title.input.value, notice: notice.value, due: due.input.value, cond: cond,
-        survey: { course: '', keyword: name, from: from.input.value, to: to.input.value },
+        survey: { course: '', keyword: name, from: from.input.value, to: to.input.value, hours: need.input.value },
         copies: copies.checked, reason: copies.checked ? reason.input.value : '',
       }).then(function (data) {
         location.hash = '#request/' + data.request.id;

@@ -21,13 +21,14 @@ App.showRequestResult = function (id) {
     var facts = [
       ['기한', request.due],
       ['이수 기간', request.survey.from + ' ~ ' + request.survey.to],
+      request.survey.minutes ? ['필요 시간', App.hoursText(request.survey.minutes) + '시간'] : null,
       ['만든 사람', request.maker],
       ['대상', request.targetCount + '명'],
       ['이수증 사본', request.copies ? '받음 (사유: ' + request.reason + ')' : '받지 않음'],
     ];
     var info = App.el('section', { class: 'card pad stack-s', 'aria-label': '요청 내용' }, [
       request.notice ? App.el('p', { class: 'notice-text', text: request.notice }) : null,
-      App.el('dl', { class: 'facts' }, facts.map(function (pair) {
+      App.el('dl', { class: 'facts' }, facts.filter(Boolean).map(function (pair) {
         return App.el('div', {}, [App.el('dt', { text: pair[0] }), App.el('dd', { text: pair[1] })]);
       })),
     ]);
@@ -132,7 +133,7 @@ App.showRequestResult = function (id) {
               App.el('td', { text: row.dept || '-' }),
               App.el('td', {}, [App.statePill(row.state)]),
               App.el('td', { text: row.date || '-' }),
-              App.el('td', { text: App.minutesText(row.minutes) }),
+              App.el('td', { text: row.total !== null && row.total !== undefined && request.survey.minutes ? App.sumText(row.total, request.survey.minutes) : App.minutesText(row.minutes) }),
               App.el('td', { text: row.certNo || '-' }),
               App.el('td', { text: row.via || '-' }),
             ]);

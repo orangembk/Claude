@@ -33,15 +33,18 @@ function bundlePlan(store, platform, files, requestRow) {
   var plan = { items: [], parts: [], none: [] };
   surveyRows(store, platform, requestRow).forEach(function (row) {
     if (row.state !== '이수' || row.certId === '') return;
-    var cert = certs[row.certId];
-    if (!cert || String(cert['파일'] || '') === '') {
-      plan.none.push(row.id);
-      return;
-    }
-    plan.items.push({
-      id: row.id, jobType: row.jobType, certId: row.certId, fileId: String(cert['파일']),
-      fileName: String(cert['파일이름'] || ''), mimeType: String(cert['파일종류'] || ''), courseName: String(cert['연수명'] || ''),
+    // 시간을 더해 이수가 된 사람은 더한 이수증이 모두 들어간다.
+    var added = 0;
+    row.certIds.forEach(function (certId) {
+      var cert = certs[certId];
+      if (!cert || String(cert['파일'] || '') === '') return;
+      added++;
+      plan.items.push({
+        id: row.id, jobType: row.jobType, certId: certId, fileId: String(cert['파일']),
+        fileName: String(cert['파일이름'] || ''), mimeType: String(cert['파일종류'] || ''), courseName: String(cert['연수명'] || ''),
+      });
     });
+    if (added === 0) plan.none.push(row.id);
   });
   var names = bundleNames_(plan.items, surveyOf_(requestRow).label);
   var part = [];
