@@ -208,7 +208,8 @@ function makeDriveFiles(lock) {
         return withTempSheet(base64, function (sheetId) {
           var sheet = SpreadsheetApp.openById(sheetId).getSheets()[0];
           cells.forEach(function (cell) {
-            sheet.getRange(cell.row + 1, cell.col + 1).setNumberFormat('@').setValue(String(cell.value));
+            // 글자 서식만으로는 =로 시작하는 값이 수식으로 들어간다. 앞에 작은따옴표를 붙여야 글자 그대로 남는다.
+            sheet.getRange(cell.row + 1, cell.col + 1).setNumberFormat('@').setValue("'" + String(cell.value));
           });
           SpreadsheetApp.flush();
           var exported = UrlFetchApp.fetch(DRIVE_API_ + encodeURIComponent(sheetId) + '/export?mimeType=' + encodeURIComponent(XLSX_MIME_), {

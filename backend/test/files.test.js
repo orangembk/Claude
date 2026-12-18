@@ -156,7 +156,7 @@ test('sheetRows: 어느 단계가 실패해도 null을 돌려주고 임시 파�
 test('sheetFill: 칸을 글자로 써넣고 엑셀로 돌려받는다', () => {
   const { drive, files } = setup();
   const out = files.sheetFill('서식.xlsx', b64('x'), [{ row: 1, col: 1, value: '2026-01-01' }, { row: 2, col: 0, value: '=1+1' }]);
-  assert.deepStrictEqual(drive.written.map((w) => ({ ...w })), [{ row: 2, col: 2, format: '@', value: '2026-01-01' }, { row: 3, col: 1, format: '@', value: '=1+1' }]);
+  assert.deepStrictEqual(drive.written.map((w) => ({ ...w })), [{ row: 2, col: 2, format: '@', value: '2026-01-01', formula: false }, { row: 3, col: 1, format: '@', value: '=1+1', formula: false }]);
   assert.strictEqual(drive.flushed, 1);
   assert.match(un64(out), /^XLSX:/);
   assert.match(drive.calls[drive.calls.length - 1].url, /export\?mimeType=application%2Fvnd\.openxmlformats-officedocument\.spreadsheetml\.sheet/);
@@ -178,4 +178,11 @@ test('묶음과 서식 일도 잠금을 풀고 한다', () => {
   files.sheetRows('a.xlsx', b64('x'));
   files.sheetFill('a.xlsx', b64('x'), []);
   assert.deepStrictEqual(log, ['풀기', '잡기', '풀기', '잡기', '풀기', '잡기']);
+});
+
+test('sheetFill: =로 시작하는 값은 작은따옴표를 붙여 글자로 적는다', () => {
+  const drive = makeFakeDrive();
+  const files = loadCore(['files.js'], drive.globals).makeDriveFiles();
+  assert.ok(files.sheetFill('서식.xlsx', Buffer.from('x').toString('base64'), [{ row: 0, col: 0, value: '=1+1' }, { row: 1, col: 0, value: "'따옴표" }]));
+  assert.deepStrictEqual(drive.written.map((c) => [c.value, c.formula]), [['=1+1', false], ["'따옴표", false]]);
 });

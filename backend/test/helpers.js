@@ -232,14 +232,21 @@ function makeFakeDrive() {
             if (text.indexOf('XLSX:') === 0) {
               JSON.parse(text.slice(5)).forEach((c) => {
                 while (values.length < c.row) values.push([]);
-                values[c.row - 1][c.col - 1] = drive.runFormulas && String(c.value).charAt(0) === '=' ? '2' : String(c.value);
+                values[c.row - 1][c.col - 1] = c.formula ? '2' : String(c.value);
               });
             }
             return values;
           } }),
           getRange: (row, col) => {
             const cell = { row, col, format: '' };
-            return { setNumberFormat(f) { cell.format = f; return this; }, setValue(v) { cell.value = v; drive.written.push(cell); return this; } };
+            return { setNumberFormat(f) { cell.format = f; return this; }, setValue(v) {
+              // 실제 시트처럼: 작은따옴표로 시작하면 따옴표를 뺀 글자로, =로 시작하면 수식으로 들어간다.
+              const quoted = typeof v === 'string' && v.charAt(0) === "'";
+              cell.value = quoted ? v.slice(1) : v;
+              cell.formula = drive.runFormulas ? String(cell.value).charAt(0) === '=' : !quoted && String(v).charAt(0) === '=';
+              drive.written.push(cell);
+              return this;
+            } };
           },
         }] };
       },
@@ -274,6 +281,13 @@ function makeFakeDrive() {
       base64Decode: (s) => Array.from(Buffer.from(s, 'base64')),
       base64Encode: (v) => Buffer.from(v).toString('base64'),
       newBlob: (bytes, mimeType, name) => ({ bytes, mimeType, name }),
+      // 가짜 엑셀 속: 적은 칸마다 글자면 <t>, 수식이면 <f>.
+      unzip: (blob) => {
+        const text = Buffer.from(blob.bytes).toString('utf8');
+        const cells = text.indexOf('XLSX:') === 0 ? JSON.parse(text.slice(5)) : [];
+        const xml = cells.map((c) => (c.formula ? '<c><f>' + String(c.value).slice(1) + '</f></c>' : '<c><is><t>' + c.value + '</t></is></c>')).join('');
+        return [{ getName: () => 'xl/worksheets/sheet1.xml', getDataAsString: () => '<worksheet>' + xml + '</worksheet>' }, { getName: () => 'xl/styles.xml', getDataAsString: () => '<fonts/>' }];
+      },
       zip: (blobs, name) => { drive.zipped = blobs.map((x) => x.name); return { getBytes: () => Array.from(Buffer.from('ZIP:' + drive.zipped.join('|'), 'utf8')) }; },
     },
   };
