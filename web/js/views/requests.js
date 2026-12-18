@@ -1,6 +1,6 @@
 // 내가 만든 요청 목록. 관리자는 전체 요청도 볼 수 있다(무엇을 보여 줄지는 서버가 정한다).
 App.requestKindLabel = function (request) {
-  var kind = request.kind === '연수' ? '연수 이수 조사' : request.kind === '파일' ? '파일 취합' : request.kind;
+  var kind = request.kind === '연수' ? '연수 이수 조사' : request.kind === '파일' ? '파일 취합' : request.kind === '표' ? '표 입력 취합' : request.kind;
   return request.survey && request.survey.label ? kind + ' · ' + request.survey.label : kind;
 };
 App.requestStatePill = function (request) {

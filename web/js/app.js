@@ -57,6 +57,7 @@
     if (page === 'package') return App.showPackage();
     if (page === 'new') return App.showRequestNew();
     if (page === 'requests') return App.showRequests();
+    if (page.indexOf('table/') === 0) return App.showTableInput(page.slice(6));
     if (page.indexOf('request/') === 0) return App.showRequestResult(page.slice(8));
     if (page === 'password') return App.showChangePassword(false);
     return App.showHome();

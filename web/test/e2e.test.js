@@ -803,12 +803,12 @@ test('요청의 잘못된 값은 안내가 보인다', async () => {
   await page.waitForURL(/#request\/[0-9a-f]{12}$/);
   await context.close();
 });
-test('준비 중인 종류는 고를 수 없다', async () => {
+test('종류는 연수 이수 조사가 기본이고 세 가지를 모두 고를 수 있다', async () => {
   const { page, context } = await open();
   await enter(page, '박서연', '4821');
   await openNew(page);
   assert.strictEqual(await page.getByLabel(/파일 취합/).isDisabled(), false);
-  assert.strictEqual(await page.getByLabel(/표 입력 취합/).isDisabled(), true);
+  assert.strictEqual(await page.getByLabel(/표 입력 취합/).isDisabled(), false);
   assert.strictEqual(await page.getByLabel('연수 이수 조사').isChecked(), true);
   await context.close();
 });
@@ -1374,6 +1374,147 @@ test('좁은 화면(390px)에서 파일 취합 화면이 가로로 넘치지 않
   const card = fileCard(page, '현장체험학습 계획서 제출');
   await handIn(card, anyFile('아주 긴 이름의 현장체험학습 계획서 제출 파일입니다 최종 진짜 최종.hwpx', '1'));
   await card.locator('.inbox-done').waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  await context.close();
+});
+
+// ── 표 입력 취합 ──
+const col = (page, n) => group(page, n + '번째 칸');
+async function setCol(page, n, o) {
+  if (n > 1) await page.getByRole('button', { name: '칸 더하기' }).click();
+  await col(page, n).getByLabel('칸 이름').fill(o.name);
+  if (o.type) await col(page, n).getByLabel('종류').selectOption(o.type);
+  if (o.options) await col(page, n).getByLabel('선택 목록').fill(o.options);
+  if (o.required) await col(page, n).getByLabel('꼭 적기').check();
+  if (o.preset) await col(page, n).getByLabel('미리 넣는 칸').check();
+}
+async function makeTableRequest(page, title) {
+  await openNew(page);
+  await page.getByLabel('표 입력 취합').check();
+  assert.strictEqual(await page.getByLabel('연수 이름').isVisible(), false);
+  await page.getByLabel('제목').fill(title);
+  await group(page, '직종').getByLabel('교원').check();
+  await targetCount(page, 4).waitFor();
+  await setCol(page, 1, { name: '참가', type: '선택', options: '참가, 불참', required: true });
+  await setCol(page, 2, { name: '비고' });
+  await page.getByRole('button', { name: '요청 만들기' }).click();
+  await heading(page, title).waitFor();
+  await page.locator('tr[data-id]').first().waitFor();
+}
+const tableCard = (page, title) => inbox(page).locator('.inbox-item', { hasText: title });
+const cell = (page, row, name) => page.getByLabel(row + '번째 줄 ' + name, { exact: true });
+const saved = (page) => page.getByRole('status').filter({ hasText: '저장됨' });
+
+test('표 입력 취합을 만들고 대상자가 적어 제출하면 결과에 모인다', async () => {
+  const { page, context, errors } = await open();
+  await enter(page, '박서연', '4821');
+  await makeTableRequest(page, '방과후 지도 희망 조사');
+  await page.getByText('표 입력 취합', { exact: true }).waitFor();
+  await summary(page, '제출한 사람 0명 / 대상 4명').waitFor();
+  await logout(page);
+
+  await enter(page, '이준호', '5550');
+  const card = tableCard(page, '방과후 지도 희망 조사');
+  await card.getByText('표 입력 취합 · 1줄').waitFor();
+  await card.getByRole('link', { name: '입력하기' }).click();
+  await heading(page, '방과후 지도 희망 조사').waitFor();
+  await page.getByRole('button', { name: '제출하기' }).click();
+  await page.getByRole('alert').filter({ hasText: "꼭 적어야 하는 '참가' 칸이 비어 있습니다." }).waitFor();
+  await cell(page, 1, '참가').selectOption('참가');
+  await cell(page, 1, '비고').fill('도시락 준비');
+  await cell(page, 1, '비고').blur();
+  await saved(page).waitFor();
+  await page.reload();
+  assert.strictEqual(await cell(page, 1, '비고').inputValue(), '도시락 준비');
+  assert.strictEqual(await cell(page, 1, '참가').inputValue(), '참가');
+  await page.getByRole('button', { name: '제출하기' }).click();
+  await page.getByRole('status').filter({ hasText: '제출했습니다' }).waitFor();
+  await goHome(page);
+  await tableCard(page, '방과후 지도 희망 조사').locator('.inbox-done', { hasText: '제출함' }).waitFor();
+  await logout(page);
+
+  await reenter(page, '박서연');
+  await openRequests(page);
+  await page.getByRole('link', { name: '방과후 지도 희망 조사' }).click();
+  await summary(page, '제출한 사람 1명 / 대상 4명').waitFor();
+  assert.strictEqual((await resultRow(page, '이준호').locator('.pill').textContent()).trim(), '제출함');
+  await page.getByRole('table', { name: '모인 표' }).getByText('도시락 준비').waitFor();
+  const [x] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: '엑셀 받기' }).click()]);
+  assert.strictEqual(x.suggestedFilename(), '방과후 지도 희망 조사_표.xlsx');
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('미리 넣은 줄은 학년으로 담임에게 맡기고, 담임은 자기 줄만 채운다', async () => {
+  const { page, context, errors } = await open();
+  await enter(page, '김하늘', '0123');
+  await openNew(page);
+  await page.getByLabel('표 입력 취합').check();
+  await page.getByLabel('제목').fill('현장체험학습 참가 조사');
+  await page.getByLabel('미리 넣은 줄 채우기').check();
+  assert.strictEqual(await group(page, '직종').isVisible(), false);
+  await setCol(page, 1, { name: '학년', preset: true });
+  await setCol(page, 2, { name: '이름', preset: true });
+  await setCol(page, 3, { name: '비고' });
+  await page.getByLabel('미리 넣을 줄').fill('3\t가상학생1\n3학년\t가상학생2\n1\t가상학생3\n5\t가상학생4');
+  assert.strictEqual(await page.getByLabel('1번째 줄 담당').inputValue(), '김하늘');
+  assert.strictEqual(await page.getByLabel('2번째 줄 담당').inputValue(), '김하늘');
+  assert.strictEqual(await page.getByLabel('3번째 줄 담당').inputValue(), '정다은');
+  assert.strictEqual(await page.getByLabel('4번째 줄 담당').inputValue(), '');
+  await page.getByRole('button', { name: '요청 만들기' }).click();
+  await page.getByRole('alert').filter({ hasText: '4번째 줄의 담당자를 골라 주세요.' }).waitFor();
+  await page.getByLabel('4번째 줄 담당').selectOption('정다은');
+  await page.getByRole('button', { name: '요청 만들기' }).click();
+  await heading(page, '현장체험학습 참가 조사').waitFor();
+  await summary(page, '제출한 사람 0명 / 대상 2명').waitFor();
+  assert.strictEqual(await page.getByRole('button', { name: '대상 고치기' }).count(), 0);
+
+  await goHome(page);
+  const card = tableCard(page, '현장체험학습 참가 조사');
+  await card.getByText('표 입력 취합 · 2줄').waitFor();
+  await card.getByRole('link', { name: '입력하기' }).click();
+  await page.getByRole('table').getByText('가상학생2').waitFor();
+  assert.strictEqual(await page.getByText('가상학생3').count(), 0);
+  // 엑셀에서 복사한 두 줄을 붙여 넣는다.
+  await cell(page, 1, '비고').focus();
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData('text/plain', '첫째 줄\r\n둘째 줄\r\n');
+    document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await saved(page).waitFor();
+  assert.strictEqual(await cell(page, 2, '비고').inputValue(), '둘째 줄');
+  await page.reload();
+  assert.strictEqual(await cell(page, 1, '비고').inputValue(), '첫째 줄');
+  assert.strictEqual(await cell(page, 2, '비고').inputValue(), '둘째 줄');
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('서로 보기를 켜면 남의 줄이 보이지만 고칠 수는 없다', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  await openNew(page);
+  await page.getByLabel('표 입력 취합').check();
+  await page.getByLabel('제목').fill('동아리 희망 조사');
+  await group(page, '직종').getByLabel('교원').check();
+  await targetCount(page, 4).waitFor();
+  await setCol(page, 1, { name: '동아리' });
+  await page.getByLabel('서로 보기').check();
+  await page.getByRole('button', { name: '요청 만들기' }).click();
+  await heading(page, '동아리 희망 조사').waitFor();
+  await goHome(page);
+  await tableCard(page, '동아리 희망 조사').getByRole('link', { name: '입력하기' }).click();
+  await page.getByRole('table').getByText('박서연').waitFor();
+  assert.strictEqual(await page.getByRole('table').getByRole('textbox').count(), 1);
+  await context.close();
+});
+test('좁은 화면(390px)에서 표 입력 취합 화면이 가로로 넘치지 않는다', async () => {
+  const { page, context } = await open(undefined, { width: 390, height: 844 });
+  await enter(page, '김하늘', '0123');
+  await makeTableRequest(page, '아주 긴 제목의 방과후 지도 희망 조사입니다 최종');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
+  await goHome(page);
+  await tableCard(page, '아주 긴 제목').getByRole('link', { name: '입력하기' }).click();
+  await cell(page, 1, '비고').waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 390);
   await context.close();
 });

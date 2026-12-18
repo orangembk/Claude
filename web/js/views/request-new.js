@@ -1,6 +1,6 @@
 // 새 취합 요청: 종류를 고르고 대상을 정한다(연수 이수 조사, 파일 취합). 값이 맞는지는 서버가 다시 확인한다.
 App.showRequestNew = function () {
-  var header = App.pageHeader('새 취합 요청', '연수 이수 조사는 쌓인 이수증으로 이수 여부를 바로 보여 주고, 파일 취합은 대상자에게 파일을 받아 모읍니다.');
+  var header = App.pageHeader('새 취합 요청', '연수 이수 조사는 쌓인 이수증으로 이수 여부를 바로 보여 주고, 파일 취합은 파일을, 표 입력 취합은 표에 적은 내용을 모읍니다.');
   var error = App.notice('error');
   var body = App.el('div', { class: 'stack' }, [App.el('p', { class: 'sub', text: '불러오는 중입니다.' })]);
   App.render(App.shell('new', [header, error, body]));
@@ -20,11 +20,12 @@ App.showRequestNew = function () {
     // ── 종류 ──
     var kindCourse = radio('rq-kind', 'rq-kind-course', '연수 이수 조사', { checked: true });
     var kindFile = radio('rq-kind', 'rq-kind-file', '파일 취합');
+    var kindTable = radio('rq-kind', 'rq-kind-table', '표 입력 취합');
     var kinds = App.el('fieldset', { class: 'group' }, [
       App.el('legend', { class: 'sr-only', text: '종류' }),
       kindCourse.wrap,
       kindFile.wrap,
-      radio('rq-kind', 'rq-kind-table', '표 입력 취합', { disabled: true }, App.el('span', { class: 'tag', text: '준비 중' })).wrap,
+      kindTable.wrap,
     ]);
 
     // ── 기본 ──
@@ -145,15 +146,12 @@ App.showRequestNew = function () {
       App.el('p', { class: 'hint', text: '붙여 두면 대상자가 양식을 받아 작성한 뒤 냅니다. 한글, PDF, 엑셀, 워드, 파워포인트, 사진, ZIP · 10MB까지' }),
     ]);
 
-    var submit = App.el('button', { class: 'btn btn-primary', type: 'submit', text: '요청 만들기' });
-    var form = App.el('form', { class: 'stack', novalidate: true, 'aria-label': '새 취합 요청' }, [
-      section('종류', [kinds]),
-      section('안내', [
-        title.wrap,
-        App.el('div', { class: 'field' }, [App.el('label', { for: 'rq-notice', text: '안내문' }), notice]),
-        App.el('div', { class: 'form-grid' }, [due.wrap]),
-      ]),
-      section('대상', [
+    // ── 표(표 입력 취합) ──
+    var tableForm = App.tableSetupForm(options.staff, function () { showKind(); });
+    var tableSection = section('표', [tableForm.node]);
+    var presetNote = App.el('section', { class: 'card pad', hidden: true }, [App.el('p', { class: 'sub', text: '대상은 따로 고르지 않습니다. 아래에서 줄마다 정한 담당자가 대상이 됩니다.' })]);
+
+    var targetSection = section('대상', [
         App.el('p', { class: 'hint', text: '아무것도 고르지 않은 구분은 전체로 봅니다.' }),
         condGroup('jobTypes', '직종', options.jobTypes),
         condGroup('depts', '부서', options.depts),
@@ -162,18 +160,35 @@ App.showRequestNew = function () {
         count,
         list,
         App.el('div', { class: 'field narrow-field' }, [App.el('label', { for: 'rq-add', text: '사람 더하기' }), adder]),
+      ]);
+    var submit = App.el('button', { class: 'btn btn-primary', type: 'submit', text: '요청 만들기' });
+    var form = App.el('form', { class: 'stack', novalidate: true, 'aria-label': '새 취합 요청' }, [
+      section('종류', [kinds]),
+      section('안내', [
+        title.wrap,
+        App.el('div', { class: 'field' }, [App.el('label', { for: 'rq-notice', text: '안내문' }), notice]),
+        App.el('div', { class: 'form-grid' }, [due.wrap]),
       ]),
+      targetSection,
+      presetNote,
       courseSection,
       fileSection,
+      tableSection,
       copiesSection,
       App.el('div', { class: 'row end' }, [submit]),
     ]);
     function showKind() {
       var file = kindFile.input.checked;
-      courseSection.hidden = file;
-      copiesSection.hidden = file;
+      var table = kindTable.input.checked;
+      courseSection.hidden = file || table;
+      copiesSection.hidden = file || table;
       fileSection.hidden = !file;
+      tableSection.hidden = !table;
+      var preset = table && tableForm.isPreset();
+      targetSection.hidden = preset;
+      presetNote.hidden = !preset;
     }
+    kindTable.input.addEventListener('change', showKind);
     kindCourse.input.addEventListener('change', showKind);
     kindFile.input.addEventListener('change', showKind);
     showKind();
@@ -201,6 +216,12 @@ App.showRequestNew = function () {
           setup.form = { fileName: picked.name, mimeType: picked.type, base64: base64 };
           send(Object.assign(base, { kind: '파일', file: setup }));
         }).catch(failed);
+      }
+      if (kindTable.input.checked) {
+        var read = tableForm.read();
+        if (read.error) { failed({ message: read.error }); if (read.focus) read.focus.focus(); return; }
+        submit.disabled = true;
+        return send(Object.assign(base, { kind: '표', table: read.table }));
       }
       var name = word.input.value.trim();
       var problem = title.input.value.trim() === '' ? '' // 제목은 서버가 알려 준다

@@ -183,5 +183,17 @@ button, input, select { font-family: inherit; font-size: inherit; }
 .file-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .file-name { min-width: 0; overflow-wrap: anywhere; }
 .file-drop { padding: 12px; border: 1px dashed var(--line, #c9ced6); border-radius: 10px; }
-.row.tight { gap: 6px; flex-wrap: nowrap; }
 .t .file-row { flex-wrap: nowrap; justify-content: flex-start; gap: 12px; }
+
+/* 표 입력 취합 */
+.col-box { padding: 12px; border: 1px solid var(--line); border-radius: 10px; gap: 10px; }
+.owner-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 420px; overflow-y: auto; }
+.owner-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.owner-text { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.owner-row .select { flex: 0 1 220px; width: auto; }
+.t.t-input td { padding: 6px 8px; }
+.t.t-input th { padding: 8px; }
+.cell { min-width: 140px; }
+.cell-num { min-width: 90px; text-align: right; }
+.row-other td { color: var(--sub); }
+.need { color: var(--warn); }

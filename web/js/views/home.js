@@ -62,6 +62,19 @@ App.showHome = function () {
       return;
     }
     inboxBody.appendChild(App.el('ul', { class: 'request-list', role: 'list' }, items.map(function (item, i) {
+      if (item.kind === '표') {
+        return App.el('li', { class: 'card pad request-item inbox-item' }, [
+          App.el('div', { class: 'row between' }, [
+            App.el('strong', { class: 'inbox-title', text: item.title }),
+            item.late ? App.el('span', { class: 'pill pill-warn', text: '기한 지남' }) : null,
+          ]),
+          App.el('p', { class: 'hint', text: item.maker + ' · 기한 ' + dueText(item.due) }),
+          App.el('p', { class: 'sub', text: '표 입력 취합 · ' + item.count + '줄' }),
+          item.notice ? App.el('p', { class: 'notice-text', text: item.notice }) : null,
+          item.state === '제출함' ? App.el('p', { class: 'inbox-done', text: '제출함' }) : item.state === '적는 중' ? App.el('p', { class: 'sub', text: '적는 중 (아직 제출하지 않음)' }) : null,
+          App.el('div', { class: 'row' }, [App.el('a', { class: 'btn' + (item.state === '제출함' ? '' : ' btn-primary'), href: '#table/' + item.id, text: '입력하기' })]),
+        ]);
+      }
       if (item.kind === '파일') {
         return App.el('li', { class: 'card pad request-item inbox-item' }, [
           App.el('div', { class: 'row between' }, [

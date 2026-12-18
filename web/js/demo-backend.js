@@ -77,6 +77,7 @@
   // 연습용 파일 보관함. 실제로는 구글 드라이브가 맡는 일이다.
   // 글자 뽑기 흉내: 올린 내용이 글자이고 "이 수 증"이 들어 있으면 그 글자를 그대로 돌려준다.
   var fileItems = {};
+  var tableItems = {};
   var files = {
     save: function (ownerId, fileName, mimeType, base64) {
       var id = 'demo-' + platform.randomHex(6);
@@ -101,7 +102,16 @@
       var item = fileItems[fileId];
       return item ? { fileName: item.fileName, mimeType: item.mimeType, base64: item.base64 } : null;
     },
-    remove: function (fileId) { delete fileItems[fileId]; },
+    remove: function (fileId) { delete fileItems[fileId]; delete tableItems[fileId]; },
+    // 표 입력 취합의 스프레드시트 흉내.
+    tableCreate: function (parts, name, rows) {
+      var id = 'demo-' + platform.randomHex(6);
+      tableItems[id] = rows.map(function (r) { return r.map(String); });
+      return id;
+    },
+    tableRows: function (id) { return tableItems[id] ? tableItems[id].map(function (r) { return r.slice(); }) : null; },
+    tableSetRows: function (id, changes) { changes.forEach(function (c) { tableItems[id][c.index] = c.values.map(String); }); },
+    tableAppend: function (id, rows) { rows.forEach(function (r) { tableItems[id].push(r.map(String)); }); },
     // 아래 넷은 실제로는 구글이 하는 일이다. 연습용 엑셀은 탭과 줄바꿈으로 나눈 글자로 친다.
     size: function (fileId) { return fileItems[fileId] ? atob(fileItems[fileId].base64).length : -1; },
     zip: function (entries) {
@@ -165,6 +175,7 @@
     // 저장 못 해도(큰 파일로 저장 공간이 넘쳐도) 이 화면에서는 계속 쓸 수 있다.
     try { sessionStorage.setItem(DATA_KEY, JSON.stringify(tabs)); } catch (e) { /* 넘어감 */ }
     try { sessionStorage.setItem(FILES_KEY, JSON.stringify(fileItems)); } catch (e) { /* 넘어감 */ }
+    try { sessionStorage.setItem(FILES_KEY + '.tables', JSON.stringify(tableItems)); } catch (e) { /* 넘어감 */ }
   }
 
   function loadCore(i) {
@@ -192,6 +203,7 @@
       if (saved && saved['교직원'] && saved['필수연수'] && saved['요청']) {
         tabs = saved;
         try { fileItems = JSON.parse(sessionStorage.getItem(FILES_KEY)) || {}; } catch (e) { fileItems = {}; }
+        try { tableItems = JSON.parse(sessionStorage.getItem(FILES_KEY + '.tables')) || {}; } catch (e) { tableItems = {}; }
       } else { seed(); save(); }
     }),
   };
