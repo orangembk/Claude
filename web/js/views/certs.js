@@ -36,33 +36,66 @@ App.showCerts = function () {
   // ── 올리기 ──
   var fileInput = App.el('input', { id: 'cert-file', class: 'file-input', type: 'file', accept: '.pdf,.jpg,.jpeg,.png' });
   var uploadButton = App.el('button', { class: 'btn btn-primary', type: 'submit', text: '올리기' });
+  var uploading = false;
+
+  // 고른 파일이든 끌어다 놓은 파일이든 같은 검사를 거쳐 올린다.
+  function sendFile(file) {
+    if (uploading) return;
+    uploadError.set('');
+    listOk.set('');
+    if (!file) return uploadError.set('올릴 파일을 먼저 골라 주세요.');
+    var mimeType = mimeOf(file);
+    if (!mimeType) return uploadError.set('PDF, JPG, PNG 파일만 올릴 수 있습니다.');
+    if (file.size > MAX_BYTES) return uploadError.set('파일이 10MB보다 큽니다. 더 작은 파일로 올려 주세요.');
+    if (file.size === 0) return uploadError.set('파일 내용이 비어 있습니다. 다시 골라 주세요.');
+    uploading = true;
+    uploadButton.disabled = true;
+    uploadButton.textContent = '올리는 중…';
+    readBase64(file).then(function (base64) {
+      return App.api.call('cert.upload', { fileName: file.name, mimeType: mimeType, base64: base64 });
+    }).then(function (result) {
+      fileInput.value = '';
+      openForm(result.cert, { read: result.read, nameMismatch: result.nameMismatch, fresh: true });
+      return loadList();
+    }).catch(function (err) {
+      if (err.code !== 'AUTH') uploadError.set(err.message);
+    }).then(function () {
+      uploading = false;
+      uploadButton.disabled = false;
+      uploadButton.textContent = '올리기';
+    });
+  }
+
+  function hasFiles(event) {
+    var types = event.dataTransfer && event.dataTransfer.types;
+    return !!types && Array.prototype.indexOf.call(types, 'Files') !== -1;
+  }
+
   var uploadForm = App.el('form', {
-    class: 'card pad stack',
+    class: 'card pad stack drop-zone',
     novalidate: true,
     onsubmit: function (event) {
       event.preventDefault();
-      uploadError.set('');
-      listOk.set('');
-      var file = fileInput.files && fileInput.files[0];
-      if (!file) return uploadError.set('올릴 파일을 먼저 골라 주세요.');
-      var mimeType = mimeOf(file);
-      if (!mimeType) return uploadError.set('PDF, JPG, PNG 파일만 올릴 수 있습니다.');
-      if (file.size > MAX_BYTES) return uploadError.set('파일이 10MB보다 큽니다. 더 작은 파일로 올려 주세요.');
-      if (file.size === 0) return uploadError.set('파일 내용이 비어 있습니다. 다시 골라 주세요.');
-      uploadButton.disabled = true;
-      uploadButton.textContent = '올리는 중…';
-      readBase64(file).then(function (base64) {
-        return App.api.call('cert.upload', { fileName: file.name, mimeType: mimeType, base64: base64 });
-      }).then(function (result) {
-        fileInput.value = '';
-        openForm(result.cert, { read: result.read, nameMismatch: result.nameMismatch, fresh: true });
-        return loadList();
-      }).catch(function (err) {
-        if (err.code !== 'AUTH') uploadError.set(err.message);
-      }).then(function () {
-        uploadButton.disabled = false;
-        uploadButton.textContent = '올리기';
-      });
+      sendFile(fileInput.files && fileInput.files[0]);
+    },
+    ondragover: function (event) {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      uploadForm.classList.add('dragging');
+    },
+    ondragleave: function (event) {
+      if (!uploadForm.contains(event.relatedTarget)) uploadForm.classList.remove('dragging');
+    },
+    ondrop: function (event) {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      uploadForm.classList.remove('dragging');
+      var files = event.dataTransfer.files;
+      if (files.length > 1) {
+        listOk.set('');
+        return uploadError.set('이수증은 한 번에 한 개씩 올려 주세요.');
+      }
+      sendFile(files[0]);
     },
   }, [
     App.el('h2', { text: '이수증 올리기' }),
@@ -70,6 +103,7 @@ App.showCerts = function () {
     App.el('div', { class: 'field' }, [
       App.el('label', { for: 'cert-file', text: '이수증 파일 (PDF, JPG, PNG · 10MB까지)' }),
       fileInput,
+      App.el('p', { class: 'hint', text: '파일을 이 칸에 끌어다 놓아도 됩니다.' }),
       App.el('p', { class: 'hint', text: '사진이나 스캔한 파일은 글자를 읽지 못할 수 있습니다. 그럴 때는 내용을 직접 적으면 됩니다.' }),
     ]),
     App.el('div', { class: 'row end' }, [uploadButton]),

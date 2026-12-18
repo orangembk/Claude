@@ -133,6 +133,7 @@ button, input, select { font-family: inherit; font-size: inherit; }
 /* 내 이수증 */
 .notice-warn { background: var(--warn-soft); color: var(--warn); border: 1px solid #EBC7A6; }
 .file-input { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px dashed var(--line-strong); border-radius: 8px; background: #FFFFFF; color: var(--ink); }
+.drop-zone.dragging { outline: 2px dashed var(--accent, #1F7A4D); outline-offset: -6px; background: #F4F8F5; }
 .file-input::file-selector-button { margin-right: 12px; min-height: 28px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 6px; background: #F4F8F5; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
 .select { appearance: auto; }
 .group { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }

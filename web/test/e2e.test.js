@@ -442,6 +442,47 @@ test('올릴 수 없는 파일은 안내가 보인다', async () => {
   assert.strictEqual(await certItems(page).count(), 0);
   await context.close();
 });
+// 끌어다 놓기: 브라우저 안에서 파일을 만들어 올리기 칸에 떨어뜨린다.
+async function dropCerts(page, files) {
+  const data = await page.evaluateHandle((list) => {
+    const dt = new DataTransfer();
+    list.forEach((f) => dt.items.add(new File([f.text], f.name, { type: f.type })));
+    return dt;
+  }, files);
+  const zone = page.locator('form.drop-zone');
+  await zone.dispatchEvent('dragover', { dataTransfer: data });
+  const dragging = await zone.evaluate((el) => el.classList.contains('dragging'));
+  await zone.dispatchEvent('drop', { dataTransfer: data });
+  return dragging;
+}
+test('파일을 끌어다 놓으면 바로 올라가 확인 양식이 열린다', async () => {
+  const { page, context, errors } = await open();
+  await enter(page, '김하늘', '0123');
+  await openCerts(page);
+  await page.getByText('파일을 이 칸에 끌어다 놓아도 됩니다.').waitFor();
+  const dragging = await dropCerts(page, [{ text: CERT.PLAIN_COURSE, name: '끌어온 이수증.pdf', type: 'application/pdf' }]);
+  assert.strictEqual(dragging, true);
+  await confirmForm(page).waitFor();
+  assert.strictEqual(await page.locator('form.drop-zone').evaluate((el) => el.classList.contains('dragging')), false);
+  await certItems(page).first().waitFor();
+  assert.strictEqual(await certItems(page).count(), 1);
+  assert.deepStrictEqual(errors, []);
+  await context.close();
+});
+test('끌어다 놓은 파일도 올릴 수 없으면 안내가 보인다', async () => {
+  const { page, context } = await open();
+  await enter(page, '김하늘', '0123');
+  await openCerts(page);
+  await dropCerts(page, [{ text: '메모', name: '메모.txt', type: 'text/plain' }]);
+  await page.getByRole('alert').filter({ hasText: 'PDF, JPG, PNG 파일만 올릴 수 있습니다.' }).waitFor();
+  await dropCerts(page, [
+    { text: CERT.PLAIN_COURSE, name: '하나.pdf', type: 'application/pdf' },
+    { text: CERT.PLAIN_COURSE, name: '둘.pdf', type: 'application/pdf' },
+  ]);
+  await page.getByRole('alert').filter({ hasText: '이수증은 한 번에 한 개씩 올려 주세요.' }).waitFor();
+  assert.strictEqual(await certItems(page).count(), 0);
+  await context.close();
+});
 test('다른 사람 이름의 이수증은 알려 준다', async () => {
   const { page, context } = await open();
   await enter(page, '박서연', '4821');
