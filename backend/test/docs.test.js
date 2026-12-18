@@ -14,11 +14,18 @@ test('설치 안내에 필요한 이름과 값이 모두 있다', () => {
     assert.ok(guide.includes(word), word + ' 이(가) 설치 안내에 없습니다');
   });
 });
+test('설치 안내에 2단계로 올리는 절차가 있다', () => {
+  const guide = read('docs/install.md');
+  ['2단계로 올릴 때', '설치_3_드라이브권한', '필수연수', '이수증', '임시-글자뽑기', '새 버전'].forEach((word) => {
+    assert.ok(guide.includes(word), word + ' 이(가) 설치 안내에 없습니다');
+  });
+});
 test('설치 안내의 함수 이름이 빌드된 코드에 있다', () => {
   execFileSync('node', [path.join(root, 'backend/build.mjs')]);
   const code = read('backend/dist/Code.gs');
   assert.match(code, /^function 설치_1_시트준비\(/m);
   assert.match(code, /^function 설치_2_관리자만들기\(/m);
+  assert.match(code, /^function 설치_3_드라이브권한\(/m);
 });
 test('설치 안내의 학교 코드가 schools.json에 있다', () => {
   assert.ok(Object.prototype.hasOwnProperty.call(JSON.parse(read('web/schools.json')), 'macheon'));

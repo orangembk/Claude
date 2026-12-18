@@ -146,3 +146,75 @@ function makeMemFiles(textById) {
 }
 
 module.exports.makeMemFiles = makeMemFiles;
+
+// 가짜 구글 드라이브. files.js가 쓰는 DriveApp·PropertiesService·UrlFetchApp·ScriptApp만 흉내 낸다.
+//   drive.nodes: id -> {id, kind:'folder'|'file', name, parent, trashed, bytes, mimeType}
+//   drive.calls: UrlFetchApp.fetch 기록.  drive.ocrText: 글자 뽑기가 돌려줄 글자.
+//   drive.failCopy / drive.failExport: true면 그 단계가 실패한다.
+function makeFakeDrive() {
+  const nodes = {};
+  const props = {};
+  let seq = 0;
+  const drive = { nodes, props, calls: [], ocrText: '', failCopy: false, failExport: false };
+  const iter = (list) => { let i = 0; return { hasNext: () => i < list.length, next: () => list[i++] }; };
+  const wrap = (n) => (n.kind === 'folder' ? folderApi(n) : fileApi(n));
+  const add = (n) => { n.id = 'id' + (++seq); n.trashed = false; nodes[n.id] = n; return n; };
+  const folderApi = (n) => ({
+    getId: () => n.id,
+    getName: () => n.name,
+    isTrashed: () => n.trashed,
+    getFoldersByName: (name) => iter(Object.values(nodes).filter((c) => c.kind === 'folder' && c.parent === n.id && c.name === name && !c.trashed).map(wrap)),
+    createFolder: (name) => wrap(add({ kind: 'folder', name, parent: n.id })),
+    createFile: (blob) => wrap(add({ kind: 'file', name: blob.name, parent: n.id, bytes: blob.bytes, mimeType: blob.mimeType })),
+  });
+  const fileApi = (n) => ({
+    getId: () => n.id,
+    getName: () => n.name,
+    getMimeType: () => n.mimeType,
+    isTrashed: () => n.trashed,
+    setTrashed: (v) => { n.trashed = v; },
+    getBlob: () => ({ getBytes: () => n.bytes }),
+  });
+  const root = add({ kind: 'folder', name: '내 드라이브', parent: null });
+  const get = (id, kind) => {
+    const n = nodes[id];
+    if (!n || n.kind !== kind) throw new Error('찾을 수 없음: ' + id);
+    return wrap(n);
+  };
+  const response = (code, text) => ({ getResponseCode: () => code, getContentText: () => text });
+  drive.globals = {
+    DriveApp: { getRootFolder: () => wrap(root), getFolderById: (id) => get(id, 'folder'), getFileById: (id) => get(id, 'file') },
+    PropertiesService: { getScriptProperties: () => ({
+      getProperty: (k) => (k in props ? props[k] : null),
+      setProperty: (k, v) => { props[k] = String(v); },
+    }) },
+    ScriptApp: { getOAuthToken: () => 'fake-token' },
+    UrlFetchApp: { fetch: (url, options) => {
+      drive.calls.push({ url, options });
+      const copy = /\/drive\/v3\/files\/([^/?]+)\/copy/.exec(url);
+      if (copy) {
+        if (drive.failCopy) return response(403, '{"error":{}}');
+        const source = nodes[copy[1]];
+        const body = JSON.parse(options.payload);
+        const doc = add({ kind: 'file', name: body.name, parent: source.parent, bytes: [], mimeType: body.mimeType });
+        return response(200, JSON.stringify({ id: doc.id }));
+      }
+      if (/\/export\?/.test(url)) {
+        if (drive.failExport) throw new Error('export 실패');
+        return response(200, '\uFEFF' + drive.ocrText);
+      }
+      return response(404, '');
+    } },
+    Utilities: {
+      Charset: { UTF_8: 'utf8' },
+      base64Decode: (s) => Array.from(Buffer.from(s, 'base64')),
+      base64Encode: (v) => Buffer.from(v).toString('base64'),
+      newBlob: (bytes, mimeType, name) => ({ bytes, mimeType, name }),
+    },
+  };
+  drive.live = () => Object.values(nodes).filter((n) => !n.trashed);
+  drive.pathOf = (n) => { const parts = []; for (let c = n; c && c.parent; c = nodes[c.parent]) parts.unshift(c.name); return parts.join('/'); };
+  return drive;
+}
+
+module.exports.makeFakeDrive = makeFakeDrive;

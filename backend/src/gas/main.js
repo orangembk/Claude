@@ -23,7 +23,7 @@ function doPost(e) {
     return jsonOut_(fail('SERVER', '지금 사용하는 사람이 많습니다. 잠시 뒤 다시 시도해 주세요.'));
   }
   try {
-    return jsonOut_(handle(request, makeSheetStore(SpreadsheetApp.getActiveSpreadsheet()), makeGasPlatform()));
+    return jsonOut_(handle(request, makeSheetStore(SpreadsheetApp.getActiveSpreadsheet()), makeGasPlatform(), makeDriveFiles()));
   } finally {
     lock.releaseLock();
   }
@@ -46,4 +46,15 @@ function 설치_2_관리자만들기() {
   }
   store.update('교직원', '아이디', first['아이디'], { '관리자': 'TRUE' });
   if (!alreadyIssued) issueAccounts(store, makeGasPlatform());
+}
+
+// 2단계 설치: 드라이브에 파일을 저장하고 글자를 뽑는 권한을 한 번 허용받는다. 확인용 파일은 바로 지운다.
+function 설치_3_드라이브권한() {
+  var files = makeDriveFiles();
+  var id = files.save('설치확인', '설치확인.txt', 'text/plain', Utilities.base64Encode('취합함 설치 확인', Utilities.Charset.UTF_8));
+  try {
+    files.extractText(id);
+  } finally {
+    files.remove(id);
+  }
 }

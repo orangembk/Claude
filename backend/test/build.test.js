@@ -4,12 +4,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { execFileSync } = require('node:child_process');
-const { makeFakeSpreadsheet } = require('./helpers.js');
+const { makeFakeSpreadsheet, makeFakeDrive } = require('./helpers.js');
 
 const root = path.join(__dirname, '..', '..');
 const out = path.join(root, 'backend', 'dist', 'Code.gs');
 
-function loadBuilt(ss) {
+function loadBuilt(ss, drive) {
   execFileSync('node', [path.join(root, 'backend', 'build.mjs')], { cwd: root });
   const source = fs.readFileSync(out, 'utf8');
   let lockHeld = false;
@@ -27,6 +27,10 @@ function loadBuilt(ss) {
     },
     isLockHeld: () => lockHeld,
   };
+  if (drive) {
+    Object.assign(ctx.Utilities, drive.globals.Utilities);
+    for (const name of ['DriveApp', 'PropertiesService', 'ScriptApp', 'UrlFetchApp']) ctx[name] = drive.globals[name];
+  }
   vm.createContext(ctx);
   vm.runInContext(source, ctx);
   return { ctx, source };
@@ -59,4 +63,41 @@ test('설치 함수로 관리자를 만들고 실제 해시로 로그인한다',
   assert.strictEqual(login.data.user.isAdmin, true);
   assert.strictEqual(login.data.token.length, 64);
   assert.strictEqual(JSON.parse(ctx.doGet().text).data.service, '취합함');
+});
+
+test('빌드 결과에 2단계 함수가 있고 문법이 맞다', () => {
+  const { source } = loadBuilt(makeFakeSpreadsheet({}));
+  for (const name of ['makeDriveFiles', '설치_3_드라이브권한', 'parseCertificateText', 'packageStatus']) {
+    assert.match(source, new RegExp('^function ' + name + '\\(', 'm'), name);
+  }
+  assert.match(source, /handle\(request, [^;]*makeDriveFiles\(\)\)/);
+  assert.doesNotThrow(() => new Function(source));
+});
+test('빌드한 코드로 이수증을 올리면 드라이브와 시트에 남는다', () => {
+  const ss = makeFakeSpreadsheet({});
+  const drive = makeFakeDrive();
+  const { ctx } = loadBuilt(ss, drive);
+  ctx['설치_1_시트준비']();
+  ss.sheets.교직원.data.push(['김하늘', '교원', '교무부', '', '', '', '', 123, '', '', '', '']);
+  ctx['설치_2_관리자만들기']();
+  const call = (action, token, payload) => post(ctx, JSON.stringify({ action, token, payload }));
+  const token = call('login', undefined, { name: '김하늘', password: '0123' }).data.token;
+  call('changePassword', token, { currentPassword: '0123', newPassword: 'sae-bimil-99' });
+  drive.ocrText = require('./fixtures/cert-texts.js').VISUAL_2024;
+  const up = call('cert.upload', token, { fileName: '이수증.pdf', mimeType: 'application/pdf', base64: Buffer.from('가짜').toString('base64') });
+  assert.strictEqual(up.ok, true, JSON.stringify(up));
+  assert.strictEqual(up.data.read, true);
+  assert.strictEqual(up.data.cert.endDate, '2024-04-11');
+  assert.strictEqual(ss.sheets.이수증.data.length, 2);
+  assert.ok(drive.live().some((n) => drive.pathOf(n) === '취합함/이수증/김하늘/이수증.pdf'));
+  assert.strictEqual(call('cert.confirm', token, up.data.cert).ok, true);
+  assert.strictEqual(call('status.mine', token, { year: 2024 }).data.package.done, 15);
+});
+test('설치_3_드라이브권한: 확인용 파일을 만들었다가 지운다', () => {
+  const drive = makeFakeDrive();
+  const { ctx } = loadBuilt(makeFakeSpreadsheet({}), drive);
+  ctx['설치_3_드라이브권한']();
+  assert.strictEqual(drive.calls.length, 2);
+  assert.deepStrictEqual(drive.live().filter((n) => n.kind === 'file'), []);
+  assert.ok(drive.live().some((n) => drive.pathOf(n) === '취합함/이수증/설치확인'));
 });

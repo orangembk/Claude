@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const files = [
   'core/util.js', 'core/password.js', 'core/accounts.js', 'core/auth.js', 'core/settings.js', 'core/certparse.js', 'core/courses.js', 'core/status.js', 'core/certs.js', 'core/router.js',
-  'gas/platform.js', 'gas/sheets.js', 'gas/main.js',
+  'gas/platform.js', 'gas/sheets.js', 'gas/files.js', 'gas/main.js',
 ];
 const parts = files.map((f) => `// ===== ${f} =====\n` + readFileSync(join(here, 'src', f), 'utf8').trimEnd() + '\n');
 const out = '// 취합함 뒷단 — 이 파일은 자동으로 만들어집니다. 직접 고치지 마세요.\n\n' + parts.join('\n');
